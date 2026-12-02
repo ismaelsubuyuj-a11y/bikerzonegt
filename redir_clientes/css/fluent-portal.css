@@ -1,0 +1,678 @@
+/* ==========================================================================
+   Conectate — Portal de Suspensión por Saldo Pendiente
+   Arquitectura UI basada en Microsoft Fluent 2 Design System & Web Fundamentals:
+   - Escala tipográfica nativa (Segoe UI Variable / System UI, cero Google Fonts)
+   - Tokens semánticos de superficie, borde, elevación y estado (WCAG 2.1 AA)
+   - Mobile-first, objetivos táctiles >= 48px, soporte prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  /* Paleta de marca Conectate + Tokens Fluent 2 Neutral & Status */
+  --brand-primary: #D84B00;
+  --brand-primary-hover: #B83E00;
+  --brand-primary-active: #963200;
+  --brand-accent: #FF7A00;
+  --brand-tint-bg: #FFF6F0;
+  --brand-tint-border: #FFD8BE;
+
+  /* Acción WhatsApp (Contraste accesible AA) */
+  --wa-primary: #128C4B;
+  --wa-primary-hover: #0E713C;
+  --wa-primary-active: #0A572E;
+  --wa-tint-bg: #EEFBF3;
+  --wa-tint-border: #B7EBCD;
+
+  /* Superficies Fluent 2 (Background Layering) */
+  --bg-canvas: #F5F5F7;
+  --bg-surface-1: #FFFFFF;
+  --bg-surface-2: #FAFAFB;
+  --bg-surface-subtle: #F0F1F4;
+
+  /* Texto y Jerarquía Cognitiva */
+  --text-primary: #111318;
+  --text-secondary: #4A505C;
+  --text-tertiary: #68707E;
+  --text-on-brand: #FFFFFF;
+
+  /* Bordes y Divisores (1px crisp strokes) */
+  --stroke-default: #E2E4E9;
+  --stroke-strong: #C8CCD5;
+  --stroke-focus: #0F6CBD;
+
+  /* Estado Semántico: Aviso / Saldo Pendiente */
+  --status-warn-bg: #FFF8EB;
+  --status-warn-border: #F5C77E;
+  --status-warn-fg: #8A4B00;
+  --status-warn-dot: #D97706;
+
+  /* Estado Semántico: Copiado / Éxito */
+  --status-ok-bg: #ECFDF3;
+  --status-ok-border: #86EFAC;
+  --status-ok-fg: #0F6A36;
+
+  /* Sombras de Elevación Fluent (Shadow4, Shadow8, Shadow16) */
+  --shadow-card: 0 1px 2px rgba(17, 19, 24, 0.05), 0 4px 12px rgba(17, 19, 24, 0.04);
+  --shadow-elevated: 0 2px 4px rgba(17, 19, 24, 0.06), 0 8px 24px rgba(17, 19, 24, 0.07);
+
+  /* Radios y Espaciado */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Tipografía Nativa del Sistema (Carga 0ms, 0 peticiones externas) */
+  --font-sans: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "Segoe UI Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Curva de movimiento Fluent (Decelerate) */
+  --ease-fluent: cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+/* Reset moderno y seguro */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(900px 420px at 50% -120px, rgba(255, 122, 0, 0.09), transparent 70%),
+    linear-gradient(180deg, #FAFAFC 0%, #F2F3F6 100%);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Enlace de salto para accesibilidad por teclado (Microsoft Accessibility Fundamentals) */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 1000;
+  background: var(--text-primary);
+  color: #FFFFFF;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 12px;
+}
+
+/* Foco visible de alto contraste */
+:focus-visible {
+  outline: 2px solid var(--stroke-focus);
+  outline-offset: 2px;
+}
+
+/* Barra superior ejecutiva */
+.top-accent-bar {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(90deg, #111318 0%, #111318 68%, var(--brand-accent) 68%, var(--brand-primary) 100%);
+}
+
+/* Contenedor principal Mobile-First, escalable a escritorio */
+.page-shell {
+  width: 100%;
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+
+/* Encabezado de marca + estado de red */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: var(--bg-surface-1);
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo-svg {
+  height: 46px;
+  width: auto;
+  display: block;
+  flex-shrink: 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+  color: var(--status-warn-fg);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-warn-dot);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+}
+
+/* Layout asimétrico de dos columnas en escritorio, apilado limpio en móvil */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Tarjeta Base Fluent 2 */
+.fluent-card {
+  background: var(--bg-surface-1);
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.card-hero {
+  box-shadow: var(--shadow-elevated);
+  border-top: 3px solid var(--brand-primary);
+}
+
+.card-pad {
+  padding: 22px 20px;
+}
+
+/* Encabezado del aviso principal */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brand-primary);
+  margin: 0 0 8px;
+}
+
+.hero-title {
+  margin: 0 0 10px;
+  font-size: clamp(1.4rem, 4.5vw, 1.85rem);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.hero-lead {
+  margin: 0 0 18px;
+  font-size: 0.975rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+/* Aviso técnico claro (Por qué ve esta pantalla) */
+.notice-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 14px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--stroke-default);
+  border-left: 3px solid var(--brand-accent);
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.notice-callout svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--brand-primary);
+}
+
+.notice-callout strong {
+  color: var(--text-primary);
+}
+
+/* Bloque Destacado WhatsApp + Número en Texto Grande */
+.wa-action-panel {
+  background: var(--wa-tint-bg);
+  border: 1px solid var(--wa-tint-border);
+  border-radius: var(--radius-md);
+  padding: 18px 16px;
+  margin-bottom: 20px;
+}
+
+.wa-panel-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--wa-primary);
+  margin: 0 0 6px;
+}
+
+.wa-phone-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wa-phone-big {
+  font-family: var(--font-mono);
+  font-size: clamp(1.55rem, 6vw, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.wa-helper-note {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* Botones táctiles >= 48px de alto */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 0.975rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 140ms var(--ease-fluent), border-color 140ms var(--ease-fluent), transform 80ms ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:active {
+  transform: scale(0.99);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-wa {
+  background: var(--wa-primary);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(18, 140, 75, 0.22);
+}
+.btn-wa:hover {
+  background: var(--wa-primary-hover);
+}
+.btn-wa:active {
+  background: var(--wa-primary-active);
+}
+
+.btn-subtle {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  background: #FFFFFF;
+  color: var(--text-primary);
+  border-color: var(--stroke-strong);
+}
+.btn-subtle:hover {
+  background: var(--bg-surface-subtle);
+}
+
+/* Pasos rápidos de reactivación (1 - 2 - 3) */
+.steps-heading {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.steps-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-md);
+}
+
+.step-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--brand-tint-bg);
+  border: 1px solid var(--brand-tint-border);
+  color: var(--brand-primary);
+  font-weight: 800;
+  font-size: 0.8125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.step-text {
+  font-size: 0.885rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.step-text strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+/* Sección de Cuentas Bancarias */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--stroke-default);
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.section-subtitle {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--text-tertiary);
+}
+
+.bank-list {
+  display: grid;
+  gap: 12px;
+}
+
+.bank-card {
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-md);
+  padding: 14px 15px;
+  background: var(--bg-surface-2);
+  transition: border-color 150ms var(--ease-fluent), background-color 150ms var(--ease-fluent);
+}
+
+.bank-card:hover {
+  border-color: var(--stroke-strong);
+  background: #FFFFFF;
+}
+
+.bank-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bank-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.bank-badge {
+  width: 10px;
+  height: 24px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.bank-name {
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--text-primary);
+}
+
+.account-type {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  border: 1px solid var(--stroke-default);
+  color: var(--text-secondary);
+}
+
+.account-number-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--stroke-default);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+}
+
+.account-number {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.btn-copy {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--stroke-strong);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 140ms var(--ease-fluent);
+}
+
+.btn-copy:hover {
+  background: var(--brand-tint-bg);
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+
+.btn-copy.is-copied {
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+  color: var(--status-ok-fg);
+}
+
+.account-holder {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.account-holder strong {
+  color: var(--text-primary);
+}
+
+/* Tarjeta secundaria de contacto telefónico / horarios */
+.support-meta {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--stroke-default);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.meta-tile {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--stroke-default);
+}
+
+.meta-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+  margin-bottom: 2px;
+}
+
+.meta-value {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+/* Pie de página limpio */
+.site-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--stroke-default);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+}
+
+/* Toast accesible (aria-live) */
+.toast-region {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #111318;
+  color: #FFFFFF;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-elevated);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-fluent), transform 180ms var(--ease-fluent);
+  z-index: 999;
+  white-space: nowrap;
+}
+
+.toast-region.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Breakpoint Tablet / Desktop */
+@media (min-width: 840px) {
+  .page-shell {
+    padding: 28px 24px 56px;
+  }
+
+  .site-header {
+    padding: 14px 22px;
+    margin-bottom: 22px;
+  }
+
+  .brand-logo-svg {
+    height: 52px;
+  }
+
+  .main-grid {
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 22px;
+  }
+
+  .card-pad {
+    padding: 28px 26px;
+  }
+}
+
+@media (max-width: 400px) {
+  .support-meta {
+    grid-template-columns: 1fr;
+  }
+  .account-number-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .btn-copy {
+    justify-content: center;
+  }
+}
+
+/* Respeto estricto a preferencias de movimiento del sistema (Microsoft Accessibility) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
