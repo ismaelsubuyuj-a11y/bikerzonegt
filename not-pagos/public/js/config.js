@@ -2,19 +2,19 @@
 // Esta informacion se muestra en la pagina publica (no es sensible:
 // los numeros de cuenta estan pensados para que el cliente pague a ellos).
 window.APP_CONFIG = {
-  empresa: 'Tu Empresa, S.A.',
+  empresa: 'Corporacion Tecnologica, S.A.',
   contacto: {
-    telefono: '+502 0000-0000',
-    whatsapp: '50200000000',
-    correo: 'cobros@tuempresa.com',
+    telefono: '+502 5646-6948',
+    whatsapp: '50256466948',
+    correo: 'pagos@conectateit.com',
   },
   cuentas: [
     {
       banco: 'BAC',
       etiqueta: 'BAC Credomatic',
       tipo: 'Cuenta Monetaria',
-      numero: '000-000000-0',
-      titular: 'Tu Empresa, S.A.',
+      numero: '907434047',
+      titular: 'Corporacion Tecnologica / Ismael Subuyuj',
       color: '#B3752E',
     },
     {
