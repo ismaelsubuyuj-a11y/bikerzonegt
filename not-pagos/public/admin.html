@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Panel administrador — Pagos reportados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css" />
+<link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+
+<header class="site-header">
+  <span class="brand" id="brand-name">Panel administrador</span>
+</header>
+
+<main class="admin-main">
+
+  <section id="vista-login" class="login-card">
+    <h1 class="panel-title">Acceso administrador</h1>
+    <form id="form-login">
+      <div class="field">
+        <label for="password">Clave</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="btn-primary" id="btn-login">Entrar</button>
+      <p id="login-mensaje" class="form-mensaje" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="vista-dashboard" class="dashboard" hidden>
+    <div class="dashboard__toolbar">
+      <div class="tabs" role="tablist" aria-label="Filtrar por estado">
+        <button class="tab" data-estado="" aria-selected="true">Todos</button>
+        <button class="tab" data-estado="pendiente">Pendientes</button>
+        <button class="tab" data-estado="confirmado">Confirmados</button>
+        <button class="tab" data-estado="rechazado">Rechazados</button>
+      </div>
+      <button id="btn-salir" class="link-btn">Cerrar sesión</button>
+    </div>
+
+    <p id="dashboard-mensaje" class="form-mensaje" role="status" aria-live="polite"></p>
+
+    <div class="ledger-wrap">
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th>Banco</th>
+            <th>Monto</th>
+            <th>Fecha de pago</th>
+            <th>Referencia</th>
+            <th>Comprobante</th>
+            <th>Estado</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-pagos">
+        </tbody>
+      </table>
+    </div>
+
+    <p id="vacio-mensaje" class="hint" hidden>No hay pagos en esta vista.</p>
+  </section>
+
+</main>
+
+<script src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aviso de pago</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<header class="site-header">
+  <span class="brand" id="brand-name">Tu Empresa</span>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="hero__kicker">Para clientes con saldo pendiente</p>
+    <h1 class="hero__title">Transferí tu pago y avisanos&nbsp;aquí</h1>
+    <p class="hero__lede">
+      Hacé la transferencia a cualquiera de las dos cuentas de abajo y luego
+      contanos los datos del depósito. Con eso confirmamos tu pago, sin que
+      tengas que llamar ni esperar en fila.
+    </p>
+  </section>
+
+  <div class="stub">
+    <section class="stub__panel stub__panel--accounts" aria-labelledby="cuentas-title">
+      <h2 id="cuentas-title" class="panel-title">Cuentas para pagar</h2>
+      <div id="cuentas-lista" class="accounts"></div>
+      <p class="hint">Guardá tu comprobante: lo vas a necesitar del lado derecho.</p>
+    </section>
+
+    <div class="perforation" aria-hidden="true"></div>
+
+    <section class="stub__panel stub__panel--form" aria-labelledby="reportar-title">
+      <h2 id="reportar-title" class="panel-title">Reportar tu pago</h2>
+
+      <form id="form-pago" novalidate>
+        <div class="field">
+          <label for="nombre">Nombre completo</label>
+          <input id="nombre" name="nombre" type="text" autocomplete="name" required />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="telefono">Teléfono</label>
+            <input id="telefono" name="telefono" type="tel" autocomplete="tel" placeholder="0000-0000" />
+          </div>
+          <div class="field">
+            <label for="banco">Banco al que transferiste</label>
+            <select id="banco" name="banco" required>
+              <option value="" disabled selected>Elegí un banco</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="monto">Monto pagado (Q)</label>
+            <input id="monto" name="monto" type="number" step="0.01" min="0.01" required />
+          </div>
+          <div class="field">
+            <label for="fecha_pago">Fecha del pago</label>
+            <input id="fecha_pago" name="fecha_pago" type="date" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="referencia">Número de boleta o referencia (opcional)</label>
+          <input id="referencia" name="referencia" type="text" />
+        </div>
+
+        <div class="field">
+          <label for="comprobante">Foto o PDF del comprobante</label>
+          <input id="comprobante" name="comprobante" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" />
+          <span id="archivo-nombre" class="file-name"></span>
+        </div>
+
+        <button type="submit" class="btn-primary" id="btn-enviar">Reportar pago</button>
+
+        <p id="form-mensaje" class="form-mensaje" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <p id="footer-contacto"></p>
+  <a href="admin.html" class="admin-link">Acceso administrador</a>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
