@@ -3,26 +3,28 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Estado de cuenta y servicio — Conectate GT</title>
+<title>Aviso de saldo pendiente — Conectate GT</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --bg: #090e14;
-    --surface: #0f1722;
-    --surface-2: #152030;
-    --ink: #f8fafc;
-    --ink-soft: #94a3b8;
-    --ink-dim: #64748b;
-    --line: rgba(148, 163, 184, 0.14);
-    --line-strong: rgba(148, 163, 184, 0.25);
-    --amber: #fbbf24;
-    --amber-bg: rgba(251, 191, 36, 0.1);
-    --amber-border: rgba(251, 191, 36, 0.28);
-    --cyan: #38bdf8;
-    --cyan-bg: rgba(56, 189, 248, 0.1);
-    --green: #22c55e;
+    --paper: #ffffff;
+    --desk: #f1f3f5;
+    --ink: #182026;
+    --ink-soft: #4c5a67;
+    --ink-muted: #768594;
+    --rule: #d5dce2;
+    --rule-dashed: #b8c2cc;
+    --row-bg: #f8f9fa;
+    --status-ink: #8a4b08;
+    --status-bg: #fff8eb;
+    --status-border: #edd3a1;
+    --ok-ink: #166534;
+    --ok-bg: #f0fdf4;
+    --ok-border: #bbf7d0;
+    --btn-bg: #182026;
+    --btn-ink: #ffffff;
   }
 
   * { box-sizing: border-box; }
@@ -31,456 +33,393 @@
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background: var(--bg);
+    background: var(--desk);
     color: var(--ink);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
 
-  body {
-    background-image:
-      radial-gradient(ellipse 70% 42% at 50% -6%, rgba(56, 189, 248, 0.12), transparent 65%),
-      radial-gradient(ellipse 45% 30% at 85% 15%, rgba(251, 191, 36, 0.07), transparent 60%);
+  .page {
+    max-width: 680px;
+    margin: 2rem auto;
+    padding: 0 1rem 2rem;
+  }
+
+  .voucher {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(24, 32, 38, 0.05);
+    overflow: hidden;
+  }
+
+  .voucher__head {
+    padding: 1.5rem 1.75rem 1.25rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .issuer__name {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .issuer__meta {
+    margin: 0.25rem 0 0;
+    font-size: 0.84rem;
+    color: var(--ink-soft);
+  }
+
+  .doc-tag {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .doc-tag__label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .status-badge {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--status-ink);
+    background: var(--status-bg);
+    border: 1px solid var(--status-border);
+    padding: 0.2rem 0.6rem;
+    border-radius: 4px;
+  }
+
+  .notice {
+    padding: 1.35rem 1.75rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .notice h1 {
+    margin: 0 0 0.45rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .notice p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--rule);
+    background: var(--row-bg);
+  }
+
+  .summary-cell {
+    padding: 0.85rem 1.75rem;
+    border-right: 1px solid var(--rule);
+  }
+
+  .summary-cell:last-child {
+    border-right: none;
+  }
+
+  .summary-cell__k {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+
+  .summary-cell__v {
+    margin-top: 0.2rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .section {
+    padding: 1.35rem 1.75rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .section__title {
+    margin: 0 0 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink-muted);
+  }
+
+  .accounts-table {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    gap: 0.75rem;
   }
 
-  .topbar {
-    border-bottom: 1px solid var(--line);
-    background: rgba(15, 23, 34, 0.78);
-    backdrop-filter: blur(12px);
-  }
-
-  .topbar__inner {
-    max-width: 780px;
-    margin: 0 auto;
-    padding: 0.95rem 1.25rem;
+  .acc-row {
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    padding: 0.9rem 1rem;
+    background: var(--paper);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
   }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-weight: 800;
+  .acc-row__bank {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .acc-row__type {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    margin-left: 0.35rem;
+  }
+
+  .acc-row__num {
+    font-family: 'IBM Plex Mono', monospace;
     font-size: 1rem;
-    letter-spacing: -0.02em;
-  }
-
-  .brand__mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, var(--cyan), #0284c7);
-    display: grid;
-    place-items: center;
-    color: #04131d;
-    font-weight: 800;
-    font-size: 0.85rem;
-  }
-
-  .status-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.32rem 0.75rem;
-    border-radius: 999px;
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: var(--amber);
-    background: var(--amber-bg);
-    border: 1px solid var(--amber-border);
-  }
-
-  .status-chip__dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--amber);
-  }
-
-  .wrap {
-    flex: 1;
-    width: 100%;
-    max-width: 780px;
-    margin: 0 auto;
-    padding: 2.25rem 1.25rem 2.5rem;
-    display: grid;
-    gap: 1.25rem;
-    align-content: start;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 1.65rem;
-    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65);
-  }
-
-  .eyebrow {
-    margin: 0 0 0.45rem;
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--cyan);
-  }
-
-  h1 {
-    margin: 0 0 0.65rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-weight: 800;
-    font-size: clamp(1.45rem, 3.6vw, 2rem);
-    line-height: 1.16;
-    letter-spacing: -0.025em;
-  }
-
-  .lead {
-    margin: 0;
-    color: var(--ink-soft);
-    font-size: 0.96rem;
-    line-height: 1.62;
-    max-width: 62ch;
-  }
-
-  .steps {
-    margin-top: 1.25rem;
-    padding-top: 1.15rem;
-    border-top: 1px solid var(--line);
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.85rem;
-  }
-
-  .step {
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    padding: 0.85rem 0.95rem;
-  }
-
-  .step__num {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--ink-dim);
-    margin-bottom: 0.25rem;
-  }
-
-  .step__title {
-    font-size: 0.86rem;
     font-weight: 600;
     color: var(--ink);
-    margin-bottom: 0.2rem;
+    margin-top: 0.3rem;
+    letter-spacing: 0.02em;
   }
 
-  .step__desc {
-    font-size: 0.78rem;
+  .acc-row__holder {
+    font-size: 0.82rem;
     color: var(--ink-soft);
-    line-height: 1.45;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .section-title {
-    margin: 0;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-  }
-
-  .section-sub {
-    font-size: 0.8rem;
-    color: var(--ink-dim);
-  }
-
-  .accounts-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.95rem;
-  }
-
-  .acc-card {
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 1.05rem 1.1rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 0.85rem;
-    transition: border-color 0.16s ease;
-  }
-
-  .acc-card:hover {
-    border-color: var(--line-strong);
-  }
-
-  .acc-card__top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .acc-card__bank {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-weight: 700;
-    font-size: 0.95rem;
-    color: var(--ink);
-  }
-
-  .acc-card__type {
-    font-size: 0.76rem;
-    color: var(--ink-soft);
-    margin-top: 0.12rem;
-  }
-
-  .acc-card__number {
-    font-variant-numeric: tabular-nums;
-    font-size: 1.12rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--ink);
-    margin-top: 0.55rem;
-  }
-
-  .acc-card__holder {
-    font-size: 0.8rem;
-    color: var(--ink-soft);
-    margin-top: 0.2rem;
+    margin-top: 0.15rem;
   }
 
   .copy-btn {
-    background: var(--surface);
+    background: var(--row-bg);
     color: var(--ink);
-    border: 1px solid var(--line-strong);
-    border-radius: 8px;
-    padding: 0.38rem 0.72rem;
-    font-family: 'Inter', sans-serif;
-    font-size: 0.78rem;
+    border: 1px solid var(--rule-dashed);
+    border-radius: 4px;
+    padding: 0.42rem 0.78rem;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     flex-shrink: 0;
   }
 
   .copy-btn:hover {
-    border-color: var(--cyan);
-    color: var(--cyan);
+    background: var(--desk);
   }
 
   .copy-btn.is-copied {
-    background: rgba(34, 197, 94, 0.14);
-    border-color: rgba(34, 197, 94, 0.45);
-    color: var(--green);
+    background: var(--ok-bg);
+    color: var(--ok-ink);
+    border-color: var(--ok-border);
   }
 
-  .support-bar {
-    margin-top: 1.1rem;
-    padding-top: 1.05rem;
-    border-top: 1px solid var(--line);
+  .perforation {
+    height: 1px;
+    margin: 0 1.25rem;
+    border-top: 1px dashed var(--rule-dashed);
+  }
+
+  .voucher__foot {
+    padding: 1.15rem 1.75rem 1.35rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.85rem;
+    background: var(--row-bg);
   }
 
-  .support-meta {
+  .foot-contact {
     font-size: 0.84rem;
     color: var(--ink-soft);
   }
 
-  .support-meta strong {
+  .foot-contact strong {
     color: var(--ink);
-    font-weight: 600;
   }
 
   .wa-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
+    display: inline-block;
     text-decoration: none;
-    background: var(--cyan-bg);
-    color: var(--cyan);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 9px;
-    padding: 0.55rem 0.95rem;
+    background: var(--btn-bg);
+    color: var(--btn-ink);
     font-size: 0.84rem;
     font-weight: 600;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    padding: 0.52rem 0.95rem;
+    border-radius: 4px;
   }
 
   .wa-btn:hover {
-    background: rgba(56, 189, 248, 0.18);
-    border-color: rgba(56, 189, 248, 0.55);
+    opacity: 0.92;
   }
 
-  footer {
-    border-top: 1px solid var(--line);
-    padding: 1rem 1.25rem;
-    text-align: center;
-    font-size: 0.78rem;
-    color: var(--ink-dim);
-  }
-
-  @media (max-width: 680px) {
-    .steps, .accounts-grid {
+  @media (max-width: 600px) {
+    .page {
+      margin: 0.85rem auto;
+      padding: 0 0.65rem 1.5rem;
+    }
+    .voucher__head,
+    .notice,
+    .section,
+    .voucher__foot {
+      padding-left: 1.1rem;
+      padding-right: 1.1rem;
+    }
+    .summary-grid {
       grid-template-columns: 1fr;
     }
-    .card {
-      padding: 1.25rem;
+    .summary-cell {
+      padding: 0.7rem 1.1rem;
+      border-right: none;
+      border-bottom: 1px solid var(--rule);
+    }
+    .summary-cell:last-child {
+      border-bottom: none;
+    }
+    .acc-row {
+      flex-direction: column;
+      align-items: flex-start;
     }
   }
 </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar__inner">
-      <div class="brand">
-        <span class="brand__mark" id="brand-mark">C</span>
-        <span id="brand-name">Conectate GT</span>
-      </div>
-      <span class="status-chip">
-        <span class="status-chip__dot" aria-hidden="true"></span>
-        Pago pendiente de servicio
-      </span>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <section class="card">
-      <p class="eyebrow">Aviso de facturación · Servicio de Internet</p>
-      <h1>Tu mensualidad de internet aún registra saldo pendiente</h1>
-      <p class="lead">
-        El sistema detectó que el pago correspondiente al ciclo de servicio aún no ha sido registrado. Para evitar interrupciones o restablecer tu conexión, realiza la transferencia o depósito a cualquiera de nuestras cuentas autorizadas y envía tu comprobante.
-      </p>
-
-      <div class="steps">
-        <div class="step">
-          <div class="step__num">01</div>
-          <div class="step__title">Elige tu banco</div>
-          <div class="step__desc">Copia el número de cuenta de BAC Credomatic o Banco Industrial.</div>
+  <div class="page">
+    <main class="voucher">
+      <header class="voucher__head">
+        <div>
+          <h2 class="issuer__name" id="issuer-name">Conectate GT</h2>
+          <p class="issuer__meta" id="issuer-meta">Servicio de Internet · Estado de cuenta</p>
         </div>
-        <div class="step">
-          <div class="step__num">02</div>
-          <div class="step__title">Realiza el pago</div>
-          <div class="step__desc">Completa la transferencia o depósito y guarda tu boleta o captura.</div>
+        <div class="doc-tag">
+          <span class="doc-tag__label">Aviso de cobro</span>
+          <span class="status-badge">Saldo pendiente</span>
         </div>
-        <div class="step">
-          <div class="step__num">03</div>
-          <div class="step__title">Envía comprobante</div>
-          <div class="step__desc">Compártelo por WhatsApp indicando tu nombre para validar el pago.</div>
+      </header>
+
+      <section class="notice">
+        <h1>Pago de servicio de internet aún pendiente</h1>
+        <p>
+          Le informamos que el pago correspondiente al servicio de internet aún no ha sido registrado. Realice su transferencia o depósito en alguna de las cuentas indicadas y envíe su comprobante para actualizar el estado de su servicio.
+        </p>
+      </section>
+
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div class="summary-cell__k">Servicio</div>
+          <div class="summary-cell__v">Internet</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-cell__k">Estado actual</div>
+          <div class="summary-cell__v">Pendiente de pago</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-cell__k">Comprobante</div>
+          <div class="summary-cell__v">Requerido por WhatsApp</div>
         </div>
       </div>
-    </section>
 
-    <section class="card" aria-labelledby="cuentas-heading">
-      <div class="section-head">
-        <h2 class="section-title" id="cuentas-heading">Cuentas habilitadas para pago</h2>
-        <span class="section-sub">Verifica siempre el titular antes de transferir</span>
-      </div>
+      <section class="section" aria-labelledby="cuentas-titulo">
+        <h3 class="section__title" id="cuentas-titulo">Cuentas para depósito o transferencia</h3>
+        <div class="accounts-table" id="accounts-table"></div>
+      </section>
 
-      <div class="accounts-grid" id="accounts-grid"></div>
+      <div class="perforation" aria-hidden="true"></div>
 
-      <div class="support-bar">
-        <div class="support-meta">
-          <strong>Atención y cobros:</strong> <span id="contact-line"></span>
+      <footer class="voucher__foot">
+        <div class="foot-contact">
+          <strong>Cobros y soporte:</strong> <span id="contact-text"></span>
         </div>
-        <a class="wa-btn" id="wa-link" href="#" target="_blank" rel="noopener">
+        <a class="wa-btn" id="wa-btn" href="#" target="_blank" rel="noopener">
           Enviar comprobante por WhatsApp
         </a>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <span id="footer-copy">Conectate GT · Aviso informativo de estado de cuenta</span>
-  </footer>
+      </footer>
+    </main>
+  </div>
 
   <script>
-    const PORTAL_DATA = {
+    const RECIBO_DATA = {
       empresa: 'Conectate GT',
+      subtitulo: 'Servicio de Internet · Control de pagos',
       telefono: '+502 0000-0000',
       whatsapp: '50200000000',
       correo: 'cobros@conectategt.online',
-      horario: 'Lun–Sáb · 08:00 a 18:00',
       cuentas: [
         {
           banco: 'BAC Credomatic',
           tipo: 'Cuenta Monetaria',
           numero: '000-000000-0',
-          titular: 'Conectate GT',
-          acento: '#d97706'
+          titular: 'Conectate GT'
         },
         {
           banco: 'Banco Industrial',
           tipo: 'Cuenta Monetaria',
           numero: '000-000000-0',
-          titular: 'Conectate GT',
-          acento: '#0284c7'
+          titular: 'Conectate GT'
         }
       ]
     };
 
-    document.title = `Estado de servicio — ${PORTAL_DATA.empresa}`;
-    document.getElementById('brand-name').textContent = PORTAL_DATA.empresa;
-    document.getElementById('brand-mark').textContent = (PORTAL_DATA.empresa || 'C').trim().charAt(0).toUpperCase();
-    document.getElementById('contact-line').textContent = `${PORTAL_DATA.telefono} · ${PORTAL_DATA.correo} (${PORTAL_DATA.horario})`;
-    document.getElementById('footer-copy').textContent = `${PORTAL_DATA.empresa} · Control de pagos de servicio de internet`;
+    document.title = `Aviso de saldo pendiente — ${RECIBO_DATA.empresa}`;
+    document.getElementById('issuer-name').textContent = RECIBO_DATA.empresa;
+    document.getElementById('issuer-meta').textContent = RECIBO_DATA.subtitulo;
+    document.getElementById('contact-text').textContent = `${RECIBO_DATA.telefono} · ${RECIBO_DATA.correo}`;
 
-    const msg = encodeURIComponent(
-      `Hola ${PORTAL_DATA.empresa}, comparto mi comprobante de pago para actualizar el estado de mi servicio de internet.`
+    const mensajeWa = encodeURIComponent(
+      `Hola ${RECIBO_DATA.empresa}, adjunto mi comprobante de pago del servicio de internet.`
     );
-    document.getElementById('wa-link').href = `https://wa.me/${PORTAL_DATA.whatsapp}?text=${msg}`;
+    document.getElementById('wa-btn').href = `https://wa.me/${RECIBO_DATA.whatsapp}?text=${mensajeWa}`;
 
-    const grid = document.getElementById('accounts-grid');
-    PORTAL_DATA.cuentas.forEach((acc) => {
-      const card = document.createElement('article');
-      card.className = 'acc-card';
-      card.style.borderTop = `3px solid ${acc.acento}`;
-      card.innerHTML = `
-        <div class="acc-card__top">
-          <div>
-            <div class="acc-card__bank">${acc.banco}</div>
-            <div class="acc-card__type">${acc.tipo}</div>
-          </div>
-          <button type="button" class="copy-btn">Copiar</button>
-        </div>
+    const contenedor = document.getElementById('accounts-table');
+    RECIBO_DATA.cuentas.forEach((cuenta) => {
+      const fila = document.createElement('div');
+      fila.className = 'acc-row';
+      fila.innerHTML = `
         <div>
-          <div class="acc-card__number">${acc.numero}</div>
-          <div class="acc-card__holder">Titular: ${acc.titular}</div>
+          <div>
+            <span class="acc-row__bank">${cuenta.banco}</span>
+            <span class="acc-row__type">· ${cuenta.tipo}</span>
+          </div>
+          <div class="acc-row__num">${cuenta.numero}</div>
+          <div class="acc-row__holder">Titular: ${cuenta.titular}</div>
         </div>
+        <button type="button" class="copy-btn">Copiar cuenta</button>
       `;
-      card.querySelector('.copy-btn').addEventListener('click', async (ev) => {
+      fila.querySelector('.copy-btn').addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
         try {
-          await navigator.clipboard.writeText(acc.numero);
+          await navigator.clipboard.writeText(cuenta.numero);
           btn.textContent = 'Copiado';
           btn.classList.add('is-copied');
           setTimeout(() => {
-            btn.textContent = 'Copiar';
+            btn.textContent = 'Copiar cuenta';
             btn.classList.remove('is-copied');
           }, 1600);
         } catch (_) {
-          btn.textContent = 'Error';
-          setTimeout(() => { btn.textContent = 'Copiar'; }, 1400);
+          btn.textContent = 'No disponible';
+          setTimeout(() => { btn.textContent = 'Copiar cuenta'; }, 1400);
         }
       });
-      grid.appendChild(card);
+      contenedor.appendChild(fila);
     });
   </script>
 </body>
