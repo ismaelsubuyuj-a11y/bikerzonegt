@@ -9,22 +9,26 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --paper: #ffffff;
-    --desk: #f1f3f5;
-    --ink: #182026;
-    --ink-soft: #4c5a67;
-    --ink-muted: #768594;
-    --rule: #d5dce2;
-    --rule-dashed: #b8c2cc;
-    --row-bg: #f8f9fa;
-    --status-ink: #8a4b08;
-    --status-bg: #fff8eb;
-    --status-border: #edd3a1;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-alt: #f9fafb;
+    --ink: #111827;
+    --ink-2: #4b5563;
+    --ink-3: #6b7280;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --brand-primary: #d96b16;
+    --brand-primary-dark: #b8560b;
+    --brand-soft: rgba(217, 107, 22, 0.08);
+    --brand-border: rgba(217, 107, 22, 0.24);
+    --amber-ink: #92400e;
+    --amber-bg: #fffbeb;
+    --amber-border: #fde68a;
     --ok-ink: #166534;
     --ok-bg: #f0fdf4;
     --ok-border: #bbf7d0;
-    --btn-bg: #182026;
-    --btn-ink: #ffffff;
+    --radius-card: 10px;
+    --radius-item: 7px;
   }
 
   * { box-sizing: border-box; }
@@ -33,269 +37,293 @@
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background: var(--desk);
+    background: var(--bg);
     color: var(--ink);
     font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
 
-  .page {
-    max-width: 680px;
-    margin: 2rem auto;
-    padding: 0 1rem 2rem;
+  .top-rule {
+    height: 3px;
+    background: linear-gradient(90deg, var(--brand-primary), #f08a24);
   }
 
-  .voucher {
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    box-shadow: 0 2px 10px rgba(24, 32, 38, 0.05);
+  .container {
+    max-width: 720px;
+    margin: 2rem auto;
+    padding: 0 1.25rem 2.5rem;
+  }
+
+  .sheet {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: 0 4px 20px -6px rgba(17, 24, 39, 0.06);
     overflow: hidden;
   }
 
-  .voucher__head {
-    padding: 1.5rem 1.75rem 1.25rem;
+  .sheet__header {
+    padding: 1.35rem 1.75rem;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--border);
   }
 
-  .issuer__name {
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .brand-title {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.08rem;
     font-weight: 700;
     letter-spacing: -0.015em;
+    color: var(--ink);
   }
 
-  .issuer__meta {
-    margin: 0.25rem 0 0;
-    font-size: 0.84rem;
-    color: var(--ink-soft);
+  .brand-sub {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: var(--ink-3);
   }
 
-  .doc-tag {
-    text-align: right;
-    flex-shrink: 0;
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--amber-ink);
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    white-space: nowrap;
   }
 
-  .doc-tag__label {
-    display: block;
+  .notice-block {
+    padding: 1.45rem 1.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .notice-block__tag {
+    margin: 0 0 0.35rem;
     font-size: 0.72rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-muted);
-    margin-bottom: 0.35rem;
+    color: var(--brand-primary);
   }
 
-  .status-badge {
-    display: inline-block;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--status-ink);
-    background: var(--status-bg);
-    border: 1px solid var(--status-border);
-    padding: 0.2rem 0.6rem;
-    border-radius: 4px;
-  }
-
-  .notice {
-    padding: 1.35rem 1.75rem;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .notice h1 {
-    margin: 0 0 0.45rem;
-    font-size: 1.15rem;
+  .notice-block h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    color: var(--ink);
   }
 
-  .notice p {
+  .notice-block p {
     margin: 0;
-    font-size: 0.92rem;
-    color: var(--ink-soft);
+    font-size: 0.93rem;
+    color: var(--ink-2);
+    max-width: 64ch;
   }
 
-  .summary-grid {
+  .meta-strip {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-bottom: 1px solid var(--rule);
-    background: var(--row-bg);
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
   }
 
-  .summary-cell {
+  .meta-item {
     padding: 0.85rem 1.75rem;
-    border-right: 1px solid var(--rule);
+    border-right: 1px solid var(--border);
   }
 
-  .summary-cell:last-child {
+  .meta-item:last-child {
     border-right: none;
   }
 
-  .summary-cell__k {
-    font-size: 0.72rem;
+  .meta-item__label {
+    font-size: 0.7rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-muted);
-    font-weight: 600;
+    letter-spacing: 0.07em;
+    color: var(--ink-3);
   }
 
-  .summary-cell__v {
+  .meta-item__value {
     margin-top: 0.2rem;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     font-weight: 600;
     color: var(--ink);
   }
 
-  .section {
-    padding: 1.35rem 1.75rem;
-    border-bottom: 1px solid var(--rule);
+  .accounts-section {
+    padding: 1.45rem 1.75rem;
+    border-bottom: 1px solid var(--border);
   }
 
-  .section__title {
-    margin: 0 0 0.85rem;
-    font-size: 0.78rem;
+  .section-label {
+    margin: 0 0 0.9rem;
+    font-size: 0.74rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
   }
 
-  .accounts-table {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+  .accounts-list {
+    display: grid;
+    gap: 0.85rem;
   }
 
-  .acc-row {
-    border: 1px solid var(--rule);
-    border-radius: 5px;
-    padding: 0.9rem 1rem;
-    background: var(--paper);
+  .account-box {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--brand-primary);
+    border-radius: var(--radius-item);
+    padding: 0.95rem 1.1rem;
+    background: var(--surface);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
   }
 
-  .acc-row__bank {
+  .account-box--secondary {
+    border-left-color: #1f2937;
+  }
+
+  .account-box__bank {
     font-size: 0.92rem;
     font-weight: 700;
     color: var(--ink);
   }
 
-  .acc-row__type {
+  .account-box__type {
     font-size: 0.8rem;
-    color: var(--ink-soft);
+    color: var(--ink-3);
     margin-left: 0.35rem;
   }
 
-  .acc-row__num {
+  .account-box__number {
     font-family: 'IBM Plex Mono', monospace;
-    font-size: 1rem;
+    font-size: 1.05rem;
     font-weight: 600;
     color: var(--ink);
     margin-top: 0.3rem;
     letter-spacing: 0.02em;
   }
 
-  .acc-row__holder {
+  .account-box__holder {
     font-size: 0.82rem;
-    color: var(--ink-soft);
-    margin-top: 0.15rem;
+    color: var(--ink-2);
+    margin-top: 0.18rem;
   }
 
   .copy-btn {
-    background: var(--row-bg);
+    background: var(--surface-alt);
     color: var(--ink);
-    border: 1px solid var(--rule-dashed);
-    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
     padding: 0.42rem 0.78rem;
     font-family: 'IBM Plex Sans', sans-serif;
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
 
   .copy-btn:hover {
-    background: var(--desk);
+    background: var(--brand-soft);
+    border-color: var(--brand-border);
+    color: var(--brand-primary-dark);
   }
 
   .copy-btn.is-copied {
     background: var(--ok-bg);
-    color: var(--ok-ink);
     border-color: var(--ok-border);
+    color: var(--ok-ink);
   }
 
-  .perforation {
-    height: 1px;
-    margin: 0 1.25rem;
-    border-top: 1px dashed var(--rule-dashed);
-  }
-
-  .voucher__foot {
-    padding: 1.15rem 1.75rem 1.35rem;
+  .sheet__footer {
+    padding: 1.1rem 1.75rem 1.25rem;
+    background: var(--surface-alt);
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.85rem;
-    background: var(--row-bg);
   }
 
-  .foot-contact {
-    font-size: 0.84rem;
-    color: var(--ink-soft);
+  .footer-info {
+    font-size: 0.82rem;
+    color: var(--ink-2);
   }
 
-  .foot-contact strong {
+  .footer-info strong {
     color: var(--ink);
+    font-weight: 600;
   }
 
-  .wa-btn {
-    display: inline-block;
+  .wa-action {
+    display: inline-flex;
+    align-items: center;
     text-decoration: none;
-    background: var(--btn-bg);
-    color: var(--btn-ink);
+    background: var(--brand-primary);
+    color: #ffffff;
     font-size: 0.84rem;
     font-weight: 600;
     padding: 0.52rem 0.95rem;
-    border-radius: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
   }
 
-  .wa-btn:hover {
-    opacity: 0.92;
+  .wa-action:hover {
+    background: var(--brand-primary-dark);
   }
 
-  @media (max-width: 600px) {
-    .page {
-      margin: 0.85rem auto;
-      padding: 0 0.65rem 1.5rem;
+  @media (max-width: 620px) {
+    .container {
+      margin: 1rem auto;
+      padding: 0 0.85rem 2rem;
     }
-    .voucher__head,
-    .notice,
-    .section,
-    .voucher__foot {
-      padding-left: 1.1rem;
-      padding-right: 1.1rem;
+    .sheet__header,
+    .notice-block,
+    .accounts-section,
+    .sheet__footer {
+      padding-left: 1.15rem;
+      padding-right: 1.15rem;
     }
-    .summary-grid {
+    .meta-strip {
       grid-template-columns: 1fr;
     }
-    .summary-cell {
-      padding: 0.7rem 1.1rem;
+    .meta-item {
+      padding: 0.7rem 1.15rem;
       border-right: none;
-      border-bottom: 1px solid var(--rule);
+      border-bottom: 1px solid var(--border);
     }
-    .summary-cell:last-child {
+    .meta-item:last-child {
       border-bottom: none;
     }
-    .acc-row {
+    .account-box {
       flex-direction: column;
       align-items: flex-start;
     }
@@ -303,53 +331,54 @@
 </style>
 </head>
 <body>
-  <div class="page">
-    <main class="voucher">
-      <header class="voucher__head">
-        <div>
-          <h2 class="issuer__name" id="issuer-name">Conectate GT</h2>
-          <p class="issuer__meta" id="issuer-meta">Servicio de Internet · Estado de cuenta</p>
+  <div class="top-rule" aria-hidden="true"></div>
+
+  <div class="container">
+    <main class="sheet">
+      <header class="sheet__header">
+        <div class="brand-lockup">
+          <img src="logo_oficial.svg" alt="Logo Conectate GT" class="brand-logo" />
+          <div>
+            <h2 class="brand-title" id="empresa-nombre">Conectate GT</h2>
+            <p class="brand-sub" id="empresa-subtitulo">Servicio de Internet · Control de pagos</p>
+          </div>
         </div>
-        <div class="doc-tag">
-          <span class="doc-tag__label">Aviso de cobro</span>
-          <span class="status-badge">Saldo pendiente</span>
-        </div>
+        <span class="status-pill">Saldo pendiente</span>
       </header>
 
-      <section class="notice">
-        <h1>Pago de servicio de internet aún pendiente</h1>
+      <section class="notice-block">
+        <p class="notice-block__tag">Aviso de estado de servicio</p>
+        <h1>Tu servicio de internet tiene un pago pendiente</h1>
         <p>
-          Le informamos que el pago correspondiente al servicio de internet aún no ha sido registrado. Realice su transferencia o depósito en alguna de las cuentas indicadas y envíe su comprobante para actualizar el estado de su servicio.
+          El pago correspondiente al servicio de internet aún no ha sido registrado. Realice su transferencia o depósito a cualquiera de las cuentas indicadas y envíe su comprobante para confirmar el estado de su servicio.
         </p>
       </section>
 
-      <div class="summary-grid">
-        <div class="summary-cell">
-          <div class="summary-cell__k">Servicio</div>
-          <div class="summary-cell__v">Internet</div>
+      <div class="meta-strip">
+        <div class="meta-item">
+          <div class="meta-item__label">Servicio</div>
+          <div class="meta-item__value">Internet</div>
         </div>
-        <div class="summary-cell">
-          <div class="summary-cell__k">Estado actual</div>
-          <div class="summary-cell__v">Pendiente de pago</div>
+        <div class="meta-item">
+          <div class="meta-item__label">Estado</div>
+          <div class="meta-item__value">Pendiente de pago</div>
         </div>
-        <div class="summary-cell">
-          <div class="summary-cell__k">Comprobante</div>
-          <div class="summary-cell__v">Requerido por WhatsApp</div>
+        <div class="meta-item">
+          <div class="meta-item__label">Comprobante</div>
+          <div class="meta-item__value">Enviar por WhatsApp</div>
         </div>
       </div>
 
-      <section class="section" aria-labelledby="cuentas-titulo">
-        <h3 class="section__title" id="cuentas-titulo">Cuentas para depósito o transferencia</h3>
-        <div class="accounts-table" id="accounts-table"></div>
+      <section class="accounts-section" aria-labelledby="cuentas-titulo">
+        <h3 class="section-label" id="cuentas-titulo">Cuentas bancarias habilitadas</h3>
+        <div class="accounts-list" id="accounts-list"></div>
       </section>
 
-      <div class="perforation" aria-hidden="true"></div>
-
-      <footer class="voucher__foot">
-        <div class="foot-contact">
-          <strong>Cobros y soporte:</strong> <span id="contact-text"></span>
+      <footer class="sheet__footer">
+        <div class="footer-info">
+          <strong>Atención y cobros:</strong> <span id="contacto-linea"></span>
         </div>
-        <a class="wa-btn" id="wa-btn" href="#" target="_blank" rel="noopener">
+        <a id="wa-btn" class="wa-action" href="#" target="_blank" rel="noopener">
           Enviar comprobante por WhatsApp
         </a>
       </footer>
@@ -357,57 +386,59 @@
   </div>
 
   <script>
-    const RECIBO_DATA = {
+    const AVISO_CONFIG = {
       empresa: 'Conectate GT',
       subtitulo: 'Servicio de Internet · Control de pagos',
-      telefono: '+502 0000-0000',
-      whatsapp: '50200000000',
+      telefono: '+502 5646-6948',
+      whatsapp: '50256466948',
       correo: 'cobros@conectategt.online',
       cuentas: [
         {
           banco: 'BAC Credomatic',
           tipo: 'Cuenta Monetaria',
-          numero: '000-000000-0',
-          titular: 'Conectate GT'
+          numero: '907434047',
+          titular: 'Corporación Tecnológica, S.A. / Ismael Usias Subuyuj',
+          variante: 'primaria'
         },
         {
           banco: 'Banco Industrial',
           tipo: 'Cuenta Monetaria',
-          numero: '000-000000-0',
-          titular: 'Conectate GT'
+          numero: '5371025197',
+          titular: 'Mayra Sulamita Subuyuj',
+          variante: 'secundaria'
         }
       ]
     };
 
-    document.title = `Aviso de saldo pendiente — ${RECIBO_DATA.empresa}`;
-    document.getElementById('issuer-name').textContent = RECIBO_DATA.empresa;
-    document.getElementById('issuer-meta').textContent = RECIBO_DATA.subtitulo;
-    document.getElementById('contact-text').textContent = `${RECIBO_DATA.telefono} · ${RECIBO_DATA.correo}`;
+    document.title = `Aviso de saldo pendiente — ${AVISO_CONFIG.empresa}`;
+    document.getElementById('empresa-nombre').textContent = AVISO_CONFIG.empresa;
+    document.getElementById('empresa-subtitulo').textContent = AVISO_CONFIG.subtitulo;
+    document.getElementById('contacto-linea').textContent = `${AVISO_CONFIG.telefono} · ${AVISO_CONFIG.correo}`;
 
-    const mensajeWa = encodeURIComponent(
-      `Hola ${RECIBO_DATA.empresa}, adjunto mi comprobante de pago del servicio de internet.`
+    const textoWa = encodeURIComponent(
+      `Hola ${AVISO_CONFIG.empresa}, comparto mi comprobante de pago del servicio de internet.`
     );
-    document.getElementById('wa-btn').href = `https://wa.me/${RECIBO_DATA.whatsapp}?text=${mensajeWa}`;
+    document.getElementById('wa-btn').href = `https://wa.me/${AVISO_CONFIG.whatsapp}?text=${textoWa}`;
 
-    const contenedor = document.getElementById('accounts-table');
-    RECIBO_DATA.cuentas.forEach((cuenta) => {
-      const fila = document.createElement('div');
-      fila.className = 'acc-row';
-      fila.innerHTML = `
+    const lista = document.getElementById('accounts-list');
+    AVISO_CONFIG.cuentas.forEach((cta) => {
+      const box = document.createElement('div');
+      box.className = `account-box${cta.variante === 'secundaria' ? ' account-box--secondary' : ''}`;
+      box.innerHTML = `
         <div>
           <div>
-            <span class="acc-row__bank">${cuenta.banco}</span>
-            <span class="acc-row__type">· ${cuenta.tipo}</span>
+            <span class="account-box__bank">${cta.banco}</span>
+            <span class="account-box__type">· ${cta.tipo}</span>
           </div>
-          <div class="acc-row__num">${cuenta.numero}</div>
-          <div class="acc-row__holder">Titular: ${cuenta.titular}</div>
+          <div class="account-box__number">${cta.numero}</div>
+          <div class="account-box__holder">A nombre de: ${cta.titular}</div>
         </div>
         <button type="button" class="copy-btn">Copiar cuenta</button>
       `;
-      fila.querySelector('.copy-btn').addEventListener('click', async (ev) => {
+      box.querySelector('.copy-btn').addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
         try {
-          await navigator.clipboard.writeText(cuenta.numero);
+          await navigator.clipboard.writeText(cta.numero);
           btn.textContent = 'Copiado';
           btn.classList.add('is-copied');
           setTimeout(() => {
@@ -415,11 +446,11 @@
             btn.classList.remove('is-copied');
           }, 1600);
         } catch (_) {
-          btn.textContent = 'No disponible';
+          btn.textContent = 'Error';
           setTimeout(() => { btn.textContent = 'Copiar cuenta'; }, 1400);
         }
       });
-      contenedor.appendChild(fila);
+      lista.appendChild(box);
     });
   </script>
 </body>
