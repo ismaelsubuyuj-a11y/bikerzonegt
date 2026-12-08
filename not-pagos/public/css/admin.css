@@ -1,0 +1,106 @@
+.admin-main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 2rem clamp(1.25rem, 5vw, 3rem) 4rem;
+}
+
+.login-card {
+  max-width: 360px;
+  margin: 3rem auto 0;
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 2rem;
+  box-shadow: 0 1px 0 var(--rule);
+}
+.login-card form { display: flex; flex-direction: column; gap: 1.1rem; margin-top: 1.25rem; }
+
+.dashboard__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tabs { display: flex; gap: 0.4rem; }
+
+.tab {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.tab[aria-selected="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  padding: 0;
+}
+
+.ledger-wrap {
+  background: var(--surface);
+  border-radius: 6px;
+  overflow-x: auto;
+  box-shadow: 0 1px 0 var(--rule);
+}
+
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  min-width: 760px;
+}
+
+.ledger th, .ledger td {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+
+.ledger th {
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.ledger tbody tr:last-child td { border-bottom: none; }
+
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.badge--pendiente { background: rgba(179, 117, 46, 0.15); color: var(--accent-ink); }
+.badge--confirmado { background: rgba(63, 107, 79, 0.15); color: var(--ok); }
+.badge--rechazado { background: rgba(155, 74, 59, 0.15); color: var(--warn); }
+
+.row-actions { display: flex; gap: 0.4rem; }
+
+.row-actions button {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+}
+.row-actions button:hover { border-color: var(--ink-soft); }
