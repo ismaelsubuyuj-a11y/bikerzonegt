@@ -1,0 +1,265 @@
+(function () {
+  const { SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
+  const $ = s => document.querySelector(s), vista = $('#vista'), barra = $('#barra');
+  let R = null, sec = 'general', modo = 'lista', reloj = null, listado = [];
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const def = id => SECCIONES.find(s => s.id === id);
+
+  let tAviso;
+  function aviso(t, mal) { const a = $('#aviso'); a.textContent = t; a.className = 'on' + (mal ? ' mal' : ''); clearTimeout(tAviso); tAviso = setTimeout(() => a.className = '', mal ? 6000 : 2600); }
+
+  /* ---------- Datos ---------- */
+  async function siguiente() {
+    const pre = 'INF-' + new Date().getFullYear() + '-';
+    const m = (await ALMACEN.lista()).reduce((a, r) => { const x = String(r.numero).startsWith(pre) ? parseInt(String(r.numero).slice(pre.length), 10) : 0; return Math.max(a, x || 0); }, 0);
+    return pre + String(m + 1).padStart(3, '0');
+  }
+  const base = () => {
+    const r = { v: 1, id: uid(), tipo: 'completo', numero: '', titulo: '', proyecto: '', estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', sitio: '', tecnico: '', orden: '', cliente: { empresa: '', contacto: '', tel: '', email: '', dir: '' }, sec: [], normas: [], configs: [], hallazgos: [], fotos: [], ocultarClaves: true, fechaEntrega: '', obsEntrega: '', firmas: { tecnico: { nombre: '', cargo: '', img: '' }, cliente: { nombre: '', cargo: '', img: '' } }, mod: Date.now() };
+    SECCIONES.forEach(s => { if (s.tipo === 'texto') r[s.id] = ''; if (s.tipo === 'tabla') r[s.id] = []; });
+    return r;
+  };
+  /* Ajusta un informe importado a la forma esperada; descarta lo que no encaje. */
+  function normalizar(x) {
+    if (!x || typeof x !== 'object' || !Array.isArray(x.sec)) return null;
+    const r = base(), s = v => v == null || typeof v === 'object' ? '' : String(v);
+    const img = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s(v)) ? v : '';
+    Object.keys(r).forEach(k => { if (typeof r[k] === 'string' && k in x) r[k] = s(x[k]); });
+    r.id = /^[a-z0-9]+$/.test(r.id) ? r.id : uid();
+    if (!Object.hasOwn(PLANTILLAS, r.tipo)) r.tipo = 'completo';
+    if (r.estado !== 'Final') r.estado = 'Borrador';
+    Object.keys(r.cliente).forEach(k => r.cliente[k] = s(x.cliente?.[k]));
+    r.sec = SECCIONES.filter(d => !d.fija && x.sec.includes(d.id)).map(d => d.id);
+    const arr = v => Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : [];
+    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]))));
+    r.normas = Array.isArray(x.normas) ? x.normas.map(s).filter(Boolean) : [];
+    r.configs = arr(x.configs).map(c => ({ t: s(c.t), nota: s(c.nota), texto: s(c.texto) }));
+    r.hallazgos = arr(x.hallazgos).map(h => ({ sev: SEV.includes(h.sev) ? h.sev : 'Medio', t: s(h.t), d: s(h.d), rec: s(h.rec) }));
+    r.fotos = arr(x.fotos).map(f => ({ src: img(f.src), pie: s(f.pie), fase: FASES.includes(f.fase) ? f.fase : 'General' })).filter(f => f.src);
+    r.ocultarClaves = x.ocultarClaves !== false;
+    ['tecnico', 'cliente'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img) }; });
+    r.mod = +x.mod || Date.now();
+    return r;
+  }
+  const estadoG = t => { const e = $('#guardado'); if (e) e.textContent = t; };
+  function cambio() { if (!R) return; R.mod = Date.now(); estadoG('Guardando…'); clearTimeout(reloj); reloj = setTimeout(guardar, 500); }
+  async function guardar() {
+    clearTimeout(reloj); reloj = null;
+    if (!R) return true;
+    try { await ALMACEN.guardar(R); estadoG('Guardado en este dispositivo'); return true; }
+    catch (e) { console.error(e); estadoG('Sin guardar'); aviso('No se pudo guardar. Puede faltar espacio en el dispositivo: descarga una copia ahora.', true); return false; }
+  }
+  const asegurar = () => reloj ? guardar() : Promise.resolve(true);
+  addEventListener('pagehide', asegurar);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) asegurar(); });
+  function bajar(nombre, obj) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+    a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  const archivo = r => [r.numero, r.cliente.empresa, r.titulo].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120);
+
+  /* ---------- Pantallas ---------- */
+  const logo = () => `<button class="marca" data-a="inicio" aria-label="Ir a la lista de informes"><img src="${window.LOGO}" alt="Conéctate"><b>Informes técnicos</b></button>`;
+  async function pintarLista() {
+    modo = 'lista'; R = null; document.title = 'Informes técnicos · Conéctate';
+    try { listado = (await ALMACEN.lista()).sort((a, b) => b.mod - a.mod); }
+    catch (e) { console.error(e); listado = []; aviso('Este navegador no permite guardar datos. Prueba fuera del modo privado.', true); }
+    barra.innerHTML = logo() + '<div class="acc"><button class="btn" data-a="empresa">Mi empresa</button></div>';
+    vista.innerHTML = `<div class="cont">
+      <h1>Nuevo informe</h1>
+      <div class="plant">${Object.entries(PLANTILLAS).map(([k, p]) => `<button data-a="nuevo" data-v="${k}"><b>${p.t}</b><span>${p.d}</span></button>`).join('')}</div>
+      <div class="fila-t"><h2>Mis informes</h2><div class="acc"><label class="btn">Importar copia<input type="file" id="imp" accept=".json,application/json" class="oculto"></label>${listado.length ? '<button class="btn" data-a="copiaTodo">Copia de todos</button>' : ''}</div></div>
+      ${listado.length > 5 ? '<input id="buscar" type="search" placeholder="Buscar por cliente, número o título" aria-label="Buscar informe">' : ''}
+      <div id="items"></div>
+      <p class="nota">Los informes se guardan solo en este navegador. Descarga copias con regularidad: si borras los datos del navegador, se pierden.</p></div>`;
+    items('');
+  }
+  function items(q) {
+    q = q.toLowerCase();
+    const l = listado.filter(r => [r.numero, r.titulo, r.proyecto, r.cliente.empresa].join(' ').toLowerCase().includes(q));
+    $('#items').innerHTML = l.length ? l.map(r => `<div class="item"><button class="abrir" data-a="abrir" data-v="${esc(r.id)}"><b>${esc(r.cliente.empresa || 'Sin cliente')}</b><span>${esc(r.numero)} · ${esc(r.proyecto || r.titulo)}</span></button><span class="est ${r.estado === 'Final' ? 'fin' : ''}">${esc(r.estado)}</span><small>${esc(INFORME.fecha(r.fecha))}</small><div class="acc"><button class="btn s" data-a="duplicar" data-v="${esc(r.id)}">Usar como base</button><button class="btn s" data-a="copia" data-v="${esc(r.id)}">Copia</button><button class="btn s rojo" data-a="borrar" data-v="${esc(r.id)}">Eliminar</button></div></div>`).join('') : `<p class="vacio">${listado.length ? 'Ningún informe coincide con la búsqueda.' : 'Aún no hay informes. Elige un tipo arriba para empezar.'}</p>`;
+  }
+
+  function pintarEmpresa() {
+    modo = 'empresa'; const e = ALMACEN.empresa();
+    barra.innerHTML = logo();
+    const c = (k, l) => `<label>${l}<input data-e="${k}" value="${esc(e[k])}"></label>`;
+    vista.innerHTML = `<div class="cont"><h1>Mi empresa</h1><p class="nota">Estos datos salen en la portada y en el encabezado de todos los informes.</p><div class="caja"><div class="campos">${c('nombre', 'Nombre')}${c('nit', 'NIT')}${c('tel', 'Teléfono')}${c('email', 'Correo')}${c('web', 'Sitio web')}${c('dir', 'Dirección')}</div></div><button class="btn pri" data-a="guardarEmpresa">Guardar</button></div>`;
+  }
+
+  function barraEditor() {
+    const v = modo === 'ver';
+    barra.innerHTML = logo() + `<div class="modo"><button data-a="editar" aria-pressed="${!v}">Editar</button><button data-a="ver" aria-pressed="${v}">Vista previa</button></div><div class="acc"><span id="guardado">Guardado en este dispositivo</span>${v ? '<button class="btn pri" data-a="pdf">Guardar PDF</button>' : ''}</div>`;
+  }
+  function pintarEditor() {
+    modo = 'editar'; barraEditor();
+    vista.innerHTML = `<div class="editor"><nav aria-label="Secciones">${SECCIONES.map(s => `<div class="nav-i ${s.id === sec ? 'on' : ''} ${s.fija || R.sec.includes(s.id) ? '' : 'off'}">${s.fija ? '<span class="hueco"></span>' : `<input type="checkbox" data-sec="${s.id}" ${R.sec.includes(s.id) ? 'checked' : ''} aria-label="Incluir ${s.t}">`}<button data-a="sec" data-v="${s.id}" ${s.id === sec ? 'aria-current="true"' : ''}>${s.t}</button></div>`).join('')}</nav>
+      <div class="selmovil"><label>Sección<select id="selsec">${SECCIONES.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${s.t}${s.fija || R.sec.includes(s.id) ? '' : ' (no incluida)'}</option>`).join('')}</select></label></div><section id="panel"></section></div>`;
+    pintarSec();
+  }
+  const campo = (k, l, tipo, cl) => { const v = k.split('.').reduce((o, p) => o[p], R); return `<label class="${cl || ''}">${l}<input type="${tipo || 'text'}" data-k="${k}" value="${esc(v)}"></label>`; };
+  const opc = (l, v) => l.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('');
+
+  const PANEL = {
+    general: () => `<div class="caja"><h3>Informe</h3><div class="campos">${campo('titulo', 'Título', '', 'ancho')}${campo('proyecto', 'Nombre del proyecto', '', 'ancho')}${campo('numero', 'Número')}${campo('fecha', 'Fecha del informe', 'date')}<label>Estado<select data-k="estado">${opc(['Borrador', 'Final'], R.estado)}</select></label>${campo('orden', 'Orden o contrato')}</div></div>
+      <div class="caja"><h3>Cliente</h3><div class="campos">${campo('cliente.empresa', 'Empresa o nombre')}${campo('cliente.contacto', 'Persona de contacto')}${campo('cliente.tel', 'Teléfono', 'tel')}${campo('cliente.email', 'Correo', 'email')}${campo('cliente.dir', 'Dirección', '', 'ancho')}</div></div>
+      <div class="caja"><h3>Trabajo</h3><div class="campos">${campo('sitio', 'Lugar del trabajo (si es distinto a la dirección)', '', 'ancho')}${campo('inicio', 'Inicio', 'date')}${campo('fin', 'Fin', 'date')}${campo('tecnico', 'Técnico responsable')}</div></div>`,
+    texto: s => `<div class="caja"><textarea data-k="${s.id}" rows="12" aria-label="${s.t}">${esc(R[s.id])}</textarea>${s.id === 'resumen' ? '<button class="btn" data-a="redactar">Redactar con los datos registrados</button>' : ''}</div>`,
+    normas: () => `<div class="caja checks">${[...new Set([...NORMAS, ...R.normas])].map(n => `<label><input type="checkbox" data-norma="${esc(n)}" ${R.normas.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}<div class="agrega"><input id="otraNorma" placeholder="Otra norma o especificación" aria-label="Otra norma"><button class="btn" data-a="norma">Agregar</button></div></div>`,
+    tabla: s => `${s.generador ? `<details class="caja"><summary>Crear varios puntos a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="D-"></label><label>Desde<input id="gDe" type="number" min="0" value="${R.puntos.length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="24"></label><label>Categoría<select id="gCat">${opc(s.cols.find(c => c.k === 'cat').op, 'Cat 6')}</select></label><label>Panel<input id="gPan" value="PP1"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear puntos</button></details>` : ''}
+      <div class="caja t"><div class="tabla"><table><thead><tr>${s.cols.map(c => `<th style="min-width:${Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${s.cols.map(c => `<td data-l="${c.l}">${c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div><button class="btn" data-a="fila">Agregar ${s.fila}</button><p class="nota">Puedes copiar celdas de Excel y pegarlas en una casilla de texto: se llenan las filas necesarias.</p></div>`,
+    configs: () => `<div class="caja"><label class="chk"><input type="checkbox" data-claves ${R.ocultarClaves ? 'checked' : ''}>Ocultar contraseñas en el informe</label><p class="nota">Reconoce los formatos más comunes (MikroTik, Cisco y similares). Revisa siempre la vista previa. El texto original sí se conserva en tu copia.</p></div>` + R.configs.map((c, i) => `<div class="caja"><div class="campos"><label>Equipo o tema<input data-o="configs.${i}.t" value="${esc(c.t)}" placeholder="Router principal: firewall"></label><label>Explicación para el cliente<input data-o="configs.${i}.nota" value="${esc(c.nota)}"></label><label class="ancho">Configuración<textarea class="mono" spellcheck="false" rows="9" data-o="configs.${i}.texto">${esc(c.texto)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="configs.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="configs">Agregar configuración</button>',
+    hallazgos: () => R.hallazgos.map((h, i) => `<div class="caja"><div class="campos"><label>Prioridad<select data-o="hallazgos.${i}.sev">${opc(SEV, h.sev)}</select></label><label>Hallazgo<input data-o="hallazgos.${i}.t" value="${esc(h.t)}"></label><label class="ancho">Descripción<textarea rows="3" data-o="hallazgos.${i}.d">${esc(h.d)}</textarea></label><label class="ancho">Acción recomendada<textarea rows="2" data-o="hallazgos.${i}.rec">${esc(h.rec)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="hallazgos.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="hallazgos">Agregar hallazgo</button>',
+    fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Se reducen automáticamente para que el PDF no pese demasiado.</p></div><div class="gal">${R.fotos.map((f, i) => `<div class="caja"><img src="${esc(f.src)}" alt="Foto ${i + 1}"><label>Momento<select data-o="fotos.${i}.fase">${opc(FASES, f.fase)}</select></label><label>Descripción<input data-o="fotos.${i}.pie" value="${esc(f.pie)}"></label><div class="acc"><button class="btn s" data-a="sube" data-v="${i}" ${i ? '' : 'disabled'}>Mover antes</button><button class="btn s rojo" data-a="quitarO" data-v="fotos.${i}">Quitar</button></div></div>`).join('')}</div>`,
+    firmas: () => `<div class="caja"><div class="campos">${campo('fechaEntrega', 'Fecha de entrega', 'date')}<label class="ancho">Observaciones de la entrega<textarea rows="3" data-k="obsEntrega">${esc(R.obsEntrega)}</textarea></label></div></div><div class="dos">${[['tecnico', 'Quien entrega'], ['cliente', 'Quien recibe']].map(([k, t]) => `<div class="caja"><h3>${t}</h3><div class="campos">${campo(`firmas.${k}.nombre`, 'Nombre')}${campo(`firmas.${k}.cargo`, 'Cargo')}</div><canvas class="firma" data-f="${k}" width="800" height="300" aria-label="Espacio para firmar: ${t}"></canvas><button class="btn s" data-a="borraFirma" data-v="${k}">Borrar firma</button></div>`).join('')}</div><p class="nota">Firma con el dedo o el ratón. Si lo dejas en blanco, queda la línea para firmar en papel.</p>`
+  };
+  function pintarSec() {
+    const s = def(sec), on = s.fija || R.sec.includes(sec);
+    $('#panel').innerHTML = `<h1>${s.t}</h1>${s.ayuda ? `<p class="nota">${s.ayuda}</p>` : ''}${on ? '' : '<div class="caja aviso-off">Esta sección no está incluida en el informe. <button class="btn s" data-a="incluir">Incluir</button></div>'}` + PANEL[s.tipo](s) + pasos();
+    if (s.tipo === 'firmas') document.querySelectorAll('.firma').forEach(firmar);
+  }
+  function pasos() {
+    const l = SECCIONES.filter(s => s.fija || R.sec.includes(s.id)), i = l.findIndex(s => s.id === sec);
+    if (i < 0) return '';
+    return `<div class="pasos">${i ? `<button class="btn" data-a="sec" data-v="${l[i - 1].id}">← ${l[i - 1].t}</button>` : '<span></span>'}${l[i + 1] ? `<button class="btn pri" data-a="sec" data-v="${l[i + 1].id}">${l[i + 1].t} →</button>` : '<button class="btn pri" data-a="ver">Vista previa →</button>'}</div>`;
+  }
+
+  function pintarVista() {
+    modo = 'ver'; barraEditor();
+    const em = ALMACEN.empresa(), p = INFORME.revisar(R);
+    vista.innerHTML = `<div class="revision ${p.length ? '' : 'ok'}"><b>${p.length ? 'Revisa antes de entregar' : 'No hay pendientes detectados'}</b>${p.length ? '<ul>' + p.map(x => `<li><button data-a="sec" data-v="${x[0]}">${esc(x[1])}</button></li>`).join('') + '</ul>' : ''}${R.estado === 'Final' ? '' : '<p>El informe está en borrador y así saldrá en la portada. <button class="btn s" data-a="final">Marcar como final</button></p>'}<p class="nota">Al guardar, elige «Guardar como PDF», tamaño Carta. Desactiva los encabezados del navegador si aparecen.</p></div><div class="hojas">${INFORME.html(R, em)}</div>`;
+    let st = $('#pagina'); if (!st) { st = document.createElement('style'); st.id = 'pagina'; document.head.append(st); }
+    st.textContent = INFORME.cssPagina(R, em);
+    escalar();
+  }
+  function escalar() { const i = $('.hojas .informe'); if (i) { i.style.zoom = 1; i.style.zoom = Math.min(1, $('.hojas').clientWidth / i.offsetWidth); } }
+  addEventListener('resize', escalar);
+  addEventListener('beforeprint', () => { const i = $('.informe'); if (i) i.style.zoom = 1; });
+  addEventListener('afterprint', () => { escalar(); if (R) document.title = 'Informes técnicos · Conéctate'; });
+
+  /* ---------- Firma y fotos ---------- */
+  function firmar(cv) {
+    const f = R.firmas[cv.dataset.f], g = cv.getContext('2d'); let on = false, trazo = false;
+    if (f.img) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0); im.src = f.img; }
+    g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#14233a';
+    const p = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * cv.width / b.width, (e.clientY - b.top) * cv.height / b.height]; };
+    cv.onpointerdown = e => { on = true; trazo = false; cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...p(e)); };
+    cv.onpointermove = e => { if (on) { g.lineTo(...p(e)); g.stroke(); trazo = true; } };
+    cv.onpointerup = cv.onpointercancel = () => { if (on && trazo) { f.img = cv.toDataURL('image/png'); cambio(); } on = false; };
+  }
+  async function reducir(file) {
+    const u = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = u; });
+      const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', .8);
+    } finally { URL.revokeObjectURL(u); }
+  }
+
+  /* ---------- Acciones ---------- */
+  const filaNueva = s => Object.fromEntries(s.cols.map(c => [c.k, c.op ? c.op[0] : '']));
+  const poner = (ruta, v) => { const p = ruta.split('.'), u = p.pop(); p.reduce((o, k) => o[k], R)[u] = v; cambio(); };
+  const A = {
+    async inicio() { if (await asegurar()) pintarLista(); },
+    empresa: pintarEmpresa,
+    guardarEmpresa() { const e = {}; document.querySelectorAll('[data-e]').forEach(i => e[i.dataset.e] = i.value.trim()); ALMACEN.guardarEmpresa(e); aviso('Datos de la empresa guardados'); pintarLista(); },
+    async nuevo(k) { const p = PLANTILLAS[k], r = base(); Object.assign(r, { tipo: k, titulo: p.titulo, sec: [...p.sec], alcance: p.alcance, numero: await siguiente() }); R = r; sec = 'general'; await guardar(); pintarEditor(); scrollTo(0, 0); },
+    async abrir(id) { R = await ALMACEN.leer(id); sec = 'general'; pintarEditor(); scrollTo(0, 0); },
+    async duplicar(id) {
+      const r = await ALMACEN.leer(id), n = base();
+      Object.assign(r, { id: n.id, numero: await siguiente(), estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', orden: '', resumen: '', conclusiones: '', fechaEntrega: '', obsEntrega: '', fotos: [], hallazgos: [], firmas: n.firmas, mod: Date.now() });
+      /* Las mediciones pertenecen al trabajo original: no se copian. */
+      ['puntos', 'fibra', 'pruebas'].forEach(t => r[t].forEach(f => { f.res = 'Pendiente'; ['long', 'perd', 'obt', 'obs'].forEach(k => { if (k in f) f[k] = ''; }); }));
+      R = r; sec = 'general'; await guardar(); pintarEditor(); aviso('Copia creada sin fotos, firmas ni mediciones');
+    },
+    async borrar(id) { const r = listado.find(x => x.id === id); if (confirm(`¿Eliminar ${r.numero} de ${r.cliente.empresa || 'sin cliente'}? No se puede deshacer.`)) { await ALMACEN.borrar(id); pintarLista(); } },
+    copia(id) { const r = listado.find(x => x.id === id); bajar(archivo(r) + '.json', { informes: [r] }); },
+    copiaTodo() { bajar('informes-' + hoy() + '.json', { informes: listado }); },
+    sec(id) { sec = id; pintarEditor(); scrollTo(0, 0); },
+    editar: pintarEditor,
+    async ver() { await asegurar(); pintarVista(); scrollTo(0, 0); },
+    final() { R.estado = 'Final'; cambio(); pintarVista(); },
+    async pdf() { await Promise.all([...document.querySelectorAll('.informe img')].map(i => i.decode().catch(() => 0))); document.title = archivo(R); window.print(); },
+    incluir() { R.sec.push(sec); cambio(); pintarEditor(); },
+    redactar() { if (!R.resumen.trim() || confirm('¿Reemplazar el resumen actual?')) { R.resumen = INFORME.redactar(R); cambio(); pintarSec(); } },
+    norma() { const v = $('#otraNorma').value.trim(); if (v && !R.normas.includes(v)) { R.normas.push(v); cambio(); pintarSec(); } },
+    fila() { const s = def(sec), u = R[sec].at(-1), n = filaNueva(s); if (u) s.cols.forEach(c => { if (c.op && !['res', 'estado'].includes(c.k)) n[c.k] = u[c.k]; }); R[sec].push(n); cambio(); pintarSec(); document.querySelector('#panel tbody tr:last-child input').focus(); },
+    quitar(i) { R[sec].splice(+i, 1); cambio(); pintarSec(); },
+    generar() {
+      const n = +$('#gN').value, de = +$('#gDe').value, pan = $('#gPan').value.trim();
+      if (!Number.isInteger(n) || n < 1 || n > 500 || !Number.isInteger(de) || de < 0) return aviso('Escribe una cantidad entre 1 y 500 y un número inicial válido.', true);
+      const s = def('puntos'), pre = $('#gPre').value, d = Math.max(2, String(de + n - 1).length);
+      for (let i = 0; i < n; i++) R.puntos.push({ ...filaNueva(s), id: pre + String(de + i).padStart(d, '0'), ubi: $('#gUbi').value.trim(), panel: pan ? `${pan} / ${de + i}` : '', cat: $('#gCat').value });
+      cambio(); pintarSec(); aviso(n + ' puntos creados');
+    },
+    masO(k) { R[k].push(k === 'configs' ? { t: '', nota: '', texto: '' } : { sev: 'Medio', t: '', d: '', rec: '' }); cambio(); pintarSec(); },
+    quitarO(v) { const [k, i] = v.split('.'), o = R[k][i]; if ((k === 'fotos' || o.t || o.texto || o.d) && !confirm('¿Quitar este elemento?')) return; R[k].splice(+i, 1); cambio(); pintarSec(); },
+    sube(i) { i = +i; [R.fotos[i - 1], R.fotos[i]] = [R.fotos[i], R.fotos[i - 1]]; cambio(); pintarSec(); },
+    borraFirma(k) { R.firmas[k].img = ''; cambio(); pintarSec(); }
+  };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    try { await A[b.dataset.a](b.dataset.v); } catch (x) { console.error(x); aviso('No se pudo completar la acción.', true); }
+  });
+
+  function celda(ruta, v) {
+    const [i, k] = ruta.split('.'), f = R[sec][i]; f[k] = v;
+    if (sec === 'fibra' && (k === 'perd' || k === 'lim')) {
+      const p = num(f.perd), l = num(f.lim); f.res = p === null || l === null ? 'Pendiente' : p <= l ? 'Pasa' : 'Falla';
+      const s = document.querySelector(`[data-t="${i}.res"]`); if (s) s.value = f.res;
+    }
+    cambio();
+  }
+  document.addEventListener('input', e => {
+    const t = e.target, d = t.dataset;
+    if (t.id === 'buscar') return items(t.value);
+    if (!R) return;
+    if (d.k) poner(d.k, t.value); else if (d.o) poner(d.o, t.value); else if (d.t) celda(d.t, t.value);
+  });
+  document.addEventListener('change', async e => {
+    const t = e.target, d = t.dataset;
+    if (t.id === 'selsec') return A.sec(t.value);
+    if (d.sec) { R.sec = t.checked ? [...R.sec, d.sec] : R.sec.filter(x => x !== d.sec); cambio(); return pintarEditor(); }
+    if (d.norma) { R.normas = t.checked ? [...R.normas, d.norma] : R.normas.filter(x => x !== d.norma); return cambio(); }
+    if ('claves' in d) { R.ocultarClaves = t.checked; return cambio(); }
+    if (t.id === 'fotos') {
+      const r = R; let mal = 0;
+      for (const f of [...t.files]) { try { r.fotos.push({ src: await reducir(f), pie: '', fase: 'General' }); } catch (x) { mal++; } }
+      if (R === r) { cambio(); if (modo === 'editar' && sec === 'fotos') pintarSec(); } else await ALMACEN.guardar(r);
+      if (mal) aviso(`${mal} archivo(s) no se pudieron leer. Usa JPG o PNG.`, true);
+    }
+    if (t.id === 'imp' && t.files[0]) {
+      try {
+        const j = JSON.parse(await t.files[0].text()), l = (Array.isArray(j.informes) ? j.informes : []).map(normalizar).filter(Boolean);
+        if (!l.length) throw new Error('sin informes');
+        const ya = new Set(listado.map(r => r.id)), rep = l.filter(r => ya.has(r.id)).length;
+        if (rep && !confirm(`${rep} informe(s) ya existen aquí y se reemplazarán por los de la copia. ¿Continuar?`)) { t.value = ''; return; }
+        for (const r of l) await ALMACEN.guardar(r);
+        await pintarLista(); aviso(l.length + ' informe(s) importados');
+      } catch (x) { console.error(x); t.value = ''; aviso('Ese archivo no es una copia válida de informes.', true); }
+    }
+  });
+  /* Pegar un bloque de Excel en una tabla. */
+  document.addEventListener('paste', e => {
+    const c = e.target.dataset?.t; if (!c || !R) return;
+    const tx = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n$/, ''); if (!/[\t\n]/.test(tx)) return;
+    e.preventDefault();
+    const s = def(sec), [i0, k0] = c.split('.'), c0 = s.cols.findIndex(x => x.k === k0);
+    tx.split('\n').forEach((l, i) => {
+      const n = +i0 + i; if (!R[sec][n]) R[sec].push(filaNueva(s));
+      l.split('\t').forEach((v, j) => {
+        const col = s.cols[c0 + j]; if (!col) return; v = v.trim();
+        if (col.op) { const n2 = x => x.toLowerCase().replace(/\s/g, ''), o = col.op.find(o => n2(o) === n2(v)); if (o) R[sec][n][col.k] = o; }
+        else if (col.k === 'fecha') { const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); R[sec][n].fecha = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; }
+        else R[sec][n][col.k] = v;
+      });
+      if (sec === 'fibra') { const f = R.fibra[n], p = num(f.perd), q = num(f.lim); if (p !== null && q !== null) f.res = p <= q ? 'Pasa' : 'Falla'; }
+    });
+    cambio(); pintarSec();
+  });
+  navigator.storage?.persist?.();
+  pintarLista();
+})();
