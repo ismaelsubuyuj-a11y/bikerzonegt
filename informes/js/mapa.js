@@ -1,0 +1,115 @@
+/* Mapas de red: íconos, ordenamiento automático y dibujo en SVG. */
+window.MAPA = (function () {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* tipo: [nombre, nivel jerárquico, trazo en cuadro de 24x24, palabras que lo identifican] */
+  const TIPOS = {
+    internet: ['Internet / proveedor', 0, 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 8.6 4.7 4.7 0 0 1 17.5 18Z', /internet|proveedor|\bisp\b|nube/i],
+    ont: ['ONT / módem', 1, 'M3 13h18v6H3ZM7 16h.01M11 16h.01M12 13V5M9 7l3-3 3 3', /\bont\b|\bolt\b|\bonu\b|m[oó]dem/i],
+    router: ['Router', 2, 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 6v4M10.5 7.5 12 6l1.5 1.5M12 18v-4M10.5 16.5 12 18l1.5-1.5M6 12h3.5M8 10.5 9.5 12 8 13.5M18 12h-3.5M16 10.5 14.500 12l1.5 1.5', /router|enrutador|mikrotik|routerboard/i],
+    firewall: ['Firewall', 3, 'M3 5h18v14H3ZM3 9.700h18M3 14.300h18M9 5v4.700M15 5v4.700M6 9.700v4.600M12 9.700v4.600M18 9.700v4.600M9 14.300V19M15 14.300V19', /firewall|cortafuego|fortigate|utm/i],
+    switch: ['Switch', 4, 'M2 8h20v8H2ZM5.500 12h.01M9 12h.01M12.500 12h.01M16 12h3', /switch|conmutador/i],
+    rack: ['Rack / gabinete', 4, 'M5 2h14v20H5ZM5 7h14M5 12h14M5 17h14M8 4.500h.01M8 9.500h.01M8 14.500h.01', /rack|gabinete|patch|panel de parcheo/i],
+    ap: ['Punto de acceso', 5, 'M12 18h.01M8.500 14.500a5 5 0 0 1 7 0M5.500 11.500a9 9 0 0 1 13 0M2.500 8.500a13.500 13.500 0 0 1 19 0', /access point|punto de acceso|\bap\b|unifi|antena/i],
+    servidor: ['Servidor', 5, 'M4 3h16v7H4ZM4 14h16v7H4ZM8 6.500h.01M8 17.500h.01M12 6.500h5M12 17.500h5', /servidor|server|\bnas\b/i],
+    nvr: ['NVR / DVR', 5, 'M2 7h20v10H2ZM6 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12h5', /\bnvr\b|\bdvr\b|grabador/i],
+    camara: ['Cámara', 6, 'M3 6h12v8H3ZM15 9l6-3v8l-6-3M8 14v5M4 19h8', /c[aá]mara|cctv/i],
+    pc: ['Computadora', 6, 'M3 4h18v12H3ZM9 20h6M12 16v4', /\bpc\b|computadora|laptop|estaci[oó]n/i],
+    telefono: ['Teléfono IP', 6, 'M7 2h10v20H7ZM10 5h4M10 10h.01M14 10h.01M10 13.500h.01M14 13.500h.01M10 17h.01M14 17h.01', /tel[eé]fono|voip/i],
+    impresora: ['Impresora', 6, 'M7 8V3h10v5M3 8h18v9h-4M7 17H3V8M7 13h10v8H7Z', /impresora|multifuncional/i],
+    punto: ['Punto de red', 6, 'M4 4h16v16H4ZM8 9h8v6h-2v2h-4v-2H8Z', /punto|toma|jack/i],
+    medidor: ['Medidor / red eléctrica', 1, 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM13 6.500 9 12.500h6l-4 5', /medidor|contador|acometida/i],
+    paneles: ['Paneles solares', 1, 'M5 5h14l3 12H2ZM12 5v12M3.500 11h17M12 17v4M8 21h8', /panel(es)? solar|fotovolt/i],
+    inversor: ['Inversor', 3, 'M4 3h16v18H4ZM7 9c1.700-3 3.300-3 5 0s3.300 3 5 0M8 16h8', /inversor|inverter/i],
+    bateria: ['Banco de baterías', 4, 'M3 7h18v12H3ZM7 7V4M17 7V4M6 13h4M14 13h4M16 11v4', /bater[ií]a/i],
+    ups: ['UPS', 4, 'M6 2h12v20H6ZM13 7l-3 5h4l-3 5', /\bups\b|respaldo/i],
+    tablero: ['Tablero eléctrico', 4, 'M4 2h16v20H4ZM8 7h3M13 7h3M8 11h3M13 11h3M8 15h3M13 15h3', /tablero|centro de carga/i],
+    otro: ['Otro equipo', 6, 'M4 6h16v12H4ZM8 12h8', /$^/]
+  };
+  const ENLACES = { 'Cobre': ['#1F3A5F', 2, ''], 'Fibra': ['#B45309', 2.5, '14 3 3 3'], 'Inalámbrico': ['#475569', 2, '3 5'], 'Eléctrico': ['#9B1C1C', 2.5, '9 4'] };
+  const detectar = t => Object.keys(TIPOS).find(k => TIPOS[k][3].test(t)) || 'otro';
+  const corta = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const PASO = 140, NIVEL = 150;
+
+  /* Árbol jerárquico: cada equipo debajo de aquel al que se conecta. */
+  function ordenar(m) {
+    const N = new Map(m.nodos.map(n => [n.id, n])), ady = new Map(m.nodos.map(n => [n.id, []]));
+    m.enlaces.forEach(e => { if (N.has(e.a) && N.has(e.b)) { ady.get(e.a).push(e.b); ady.get(e.b).push(e.a); } });
+    const nivel = id => TIPOS[N.get(id).tipo][1], visto = new Set(), solos = [];
+    let x0 = 90, fondo = 60;
+    [...N.keys()].sort((a, b) => nivel(a) - nivel(b)).forEach(raiz => {
+      if (visto.has(raiz)) return;
+      if (!ady.get(raiz).length) { visto.add(raiz); solos.push(N.get(raiz)); return; }
+      const hijos = new Map(), cola = [raiz]; visto.add(raiz);
+      while (cola.length) { const a = cola.shift(), h = []; ady.get(a).forEach(b => { if (!visto.has(b)) { visto.add(b); h.push(b); cola.push(b); } }); hijos.set(a, h.sort((p, q) => nivel(p) - nivel(q))); }
+      const poner = (id, x, y) => {
+        const n = N.get(id), h = hijos.get(id); n.y = y; fondo = Math.max(fondo, y);
+        if (!h.length) { n.x = x; return PASO; }
+        /* Muchos equipos finales: dos filas alternadas para no estirar el mapa. */
+        const hojas = h.filter(i => !hijos.get(i).length), ramas = h.filter(i => hijos.get(i).length), doble = hojas.length > 5;
+        let w = 0; const xs = [];
+        ramas.forEach(i => { w += poner(i, x + w, y + NIVEL); xs.push(N.get(i).x); });
+        hojas.forEach((i, k) => { const o = N.get(i); o.x = x + w; o.y = y + NIVEL + (doble && k % 2 ? 115 : 0); fondo = Math.max(fondo, o.y); xs.push(o.x); w += doble ? 78 : PASO; });
+        if (doble) w += PASO - 78;
+        n.x = (Math.min(...xs) + Math.max(...xs)) / 2;
+        return Math.max(w, PASO);
+      };
+      x0 += poner(raiz, x0, 60) + 20;
+    });
+    const y1 = solos.length === N.size ? 60 : fondo + NIVEL;
+    solos.forEach((n, i) => { n.x = 90 + i % 6 * PASO; n.y = y1 + Math.floor(i / 6) * 130; });
+    m.nodos.forEach(n => { n.x = Math.round(n.x); n.y = Math.round(n.y); });
+  }
+
+  const alto = m => m.fondo ? Math.round(1000 * m.fondo.h / m.fondo.w) : 0;
+  const lineas = n => [corta(n.n || TIPOS[n.tipo][0], 20) + (+n.cant > 1 ? ' ×' + n.cant : ''), n.ip, corta(n.det, 22)].filter(Boolean);
+  const pie = n => 32 + lineas(n).length * 14;
+
+  function enlace(m, e) {
+    const A = m.nodos.find(n => n.id === e.a), B = m.nodos.find(n => n.id === e.b); if (!A || !B) return '';
+    const [s, i] = A.y <= B.y ? [A, B] : [B, A], dy = i.y - s.y, [c, w, d] = ENLACES[e.tipo] || ENLACES.Cobre;
+    let p, lx, ly;
+    if (m.fondo) { p = `M${s.x} ${s.y}L${i.x} ${i.y}`; lx = (s.x + i.x) / 2; ly = (s.y + i.y) / 2; }
+    else if (dy > pie(s) + 34) { const y1 = s.y + pie(s), md = Math.min(s.y + 84, i.y - 34); p = `M${s.x} ${y1}V${md}H${i.x}V${i.y - 26}`; lx = i.x; ly = i.y - 37; }
+    else if (Math.abs(A.x - B.x) > PASO * 1.5) { lx = (A.x + B.x) / 2; ly = Math.min(A.y, B.y) - 34; p = `M${A.x} ${A.y - 26}Q${lx} ${ly - 18} ${B.x} ${B.y - 26}`; ly += 4; }
+    else { p = `M${A.x} ${A.y}L${B.x} ${B.y}`; lx = (A.x + B.x) / 2; ly = (A.y + B.y) / 2 - 7; }
+    return [`<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}"${d ? ` stroke-dasharray="${d}"` : ''} stroke-linejoin="round"/>`,
+      e.et ? `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="10.5" fill="${c}" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${esc(corta(e.et, 18))}</text>` : ''];
+  }
+
+  function interior(m, sel) {
+    const L = m.enlaces.map(e => enlace(m, e)).filter(Boolean);
+    return (m.fondo ? `<image href="${esc(m.fondo.src)}" x="0" y="0" width="1000" height="${alto(m)}"/>` : '') + L.map(l => l[0]).join('') +
+      m.nodos.map(n => `<g data-n="${esc(n.id)}" tabindex="${sel === undefined ? -1 : 0}" transform="translate(${n.x} ${n.y})"><rect x="-32" y="-26" width="64" height="52" rx="6" fill="${sel === n.id ? '#DCE6F2' : '#fff'}" stroke="#1F3A5F" stroke-width="${sel === n.id ? 3 : 1.4}"/><path d="${TIPOS[n.tipo][2]}" transform="translate(-16.800 -16.800) scale(1.4)" fill="none" stroke="#1F3A5F" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>` +
+        lineas(n).map((t, i) => `<text y="${41 + i * 14}" text-anchor="middle" font-size="${i ? 10.5 : 12}" font-weight="${i ? 400 : 700}" fill="${i ? '#475569' : '#14273F'}" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text>`).join('') + '</g>').join('') + L.map(l => l[1]).join('');
+  }
+  const FUENTE = 'font-family="Inter,Arial,sans-serif"';
+  const lienzo = m => [Math.max(1000, ...m.nodos.map(n => n.x + 90)), Math.max(m.fondo ? alto(m) : 460, ...m.nodos.map(n => n.y + 90))];
+  function caja(m) {
+    const xs = m.nodos.map(n => n.x), ys = m.nodos.map(n => n.y);
+    if (m.fondo) { xs.push(80, 920); ys.push(45, alto(m) - pie({ tipo: 'otro' }) - 10); }
+    const x = Math.min(...xs) - 80, y = Math.min(...ys) - 60; 
+    return [x, y, Math.max(...xs) + 80 - x, Math.max(...ys.concat(m.nodos.map(n => n.y + pie(n) - 46))) + 56 - y];
+  }
+  const svg = m => { const b = caja(m); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.join(' ')}" width="${b[2]}" height="${b[3]}" ${FUENTE} role="img" aria-label="${esc(m.t || 'Mapa de red')}">${interior(m)}</svg>`; };
+  const leyenda = m => { const u = Object.keys(ENLACES).filter(k => m.enlaces.some(e => e.tipo === k)); return u.length ? '<div class="leyenda">' + u.map(k => { const [c, w, d] = ENLACES[k]; return `<span><svg width="38" height="8" aria-hidden="true"><path d="M0 4H38" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/></svg>${k}</span>`; }).join('') + '</div>' : ''; };
+
+  /* Agrega los equipos de la tabla que aún no están en el mapa. */
+  function traer(m, equipos, uid) {
+    const k = s => String(s || '').trim().toLowerCase(), nuevos = [];
+    equipos.forEach(f => {
+      const n = f.n || f.tipo || f.mod; if (!n) return;
+      if (f.n ? m.nodos.some(x => k(x.n) === k(f.n)) : m.nodos.some(x => k(x.n) === k(n) && k(x.ip) === k(f.ip))) return;
+      const tipo = [f.tipo, f.n, f.mod].map(detectar).find(t => t !== 'otro') || 'otro';
+      const o = { id: uid(), tipo, n, ip: f.ip || '', det: f.n ? f.mod || '' : '', cant: '', x: 90, y: 60 }; m.nodos.push(o); nuevos.push([o, f.con]);
+    });
+    nuevos.forEach(([o, con]) => {
+      const une = (b, sug) => m.enlaces.push({ a: b.id, b: o.id, tipo: ['medidor', 'paneles', 'inversor', 'bateria', 'ups', 'tablero'].includes(o.tipo) ? 'Eléctrico' : 'Cobre', et: '', sug });
+      if (k(con)) { const b = m.nodos.find(x => x !== o && k(x.n) === k(con)); if (b && !m.enlaces.some(e => e.a === o.id && e.b === b.id)) une(b, false); return; }
+      const mio = TIPOS[o.tipo][1], energia = ['medidor', 'paneles', 'inversor', 'bateria', 'ups', 'tablero'];
+      const c = m.nodos.filter(x => x !== o && TIPOS[x.tipo][1] < mio && TIPOS[x.tipo][1] <= 4 && x.tipo !== 'rack' && energia.includes(x.tipo) === energia.includes(o.tipo)).sort((a, b) => TIPOS[b.tipo][1] - TIPOS[a.tipo][1])[0];
+      if (c) une(c, true);
+    });
+    return nuevos.length;
+  }
+  return { esc, TIPOS, ENLACES, ordenar, interior, lienzo, svg, leyenda, traer, FUENTE };
+})();

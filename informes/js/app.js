@@ -1,6 +1,7 @@
 (function () {
-  const { SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
+  const { CLASIF, IVA, SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
   const $ = s => document.querySelector(s), vista = $('#vista'), barra = $('#barra');
+  let mi = 0, ms = null, uniendo = false;
   let R = null, sec = 'general', modo = 'lista', reloj = null, listado = [];
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -16,7 +17,7 @@
     return pre + String(m + 1).padStart(3, '0');
   }
   const base = () => {
-    const r = { v: 1, id: uid(), tipo: 'completo', numero: '', titulo: '', proyecto: '', estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', sitio: '', tecnico: '', orden: '', cliente: { empresa: '', contacto: '', tel: '', email: '', dir: '' }, sec: [], normas: [], configs: [], hallazgos: [], fotos: [], ocultarClaves: true, fechaEntrega: '', obsEntrega: '', firmas: { tecnico: { nombre: '', cargo: '', img: '' }, cliente: { nombre: '', cargo: '', img: '' } }, mod: Date.now() };
+    const r = { v: 1, id: uid(), tipo: 'completo', numero: '', titulo: '', proyecto: '', estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', sitio: '', tecnico: '', orden: '', nog: '', version: '1.0', clasif: CLASIF[0], reviso: '', aprobo: '', iva: IVA[0], mapas: [], cliente: { empresa: '', dep: '', contacto: '', cargo: '', tel: '', email: '', dir: '' }, sec: [], normas: [], configs: [], hallazgos: [], fotos: [], ocultarClaves: true, fechaEntrega: '', obsEntrega: '', firmas: { tecnico: { nombre: '', cargo: '', img: '' }, cliente: { nombre: '', cargo: '', img: '' }, visto: { nombre: '', cargo: '', img: '' } }, mod: Date.now() };
     SECCIONES.forEach(s => { if (s.tipo === 'texto') r[s.id] = ''; if (s.tipo === 'tabla') r[s.id] = []; });
     return r;
   };
@@ -32,13 +33,20 @@
     Object.keys(r.cliente).forEach(k => r.cliente[k] = s(x.cliente?.[k]));
     r.sec = SECCIONES.filter(d => !d.fija && x.sec.includes(d.id)).map(d => d.id);
     const arr = v => Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : [];
-    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]))));
+    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.filter(c => !c.calc).map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]))));
     r.normas = Array.isArray(x.normas) ? x.normas.map(s).filter(Boolean) : [];
     r.configs = arr(x.configs).map(c => ({ t: s(c.t), nota: s(c.nota), texto: s(c.texto) }));
     r.hallazgos = arr(x.hallazgos).map(h => ({ sev: SEV.includes(h.sev) ? h.sev : 'Medio', t: s(h.t), d: s(h.d), rec: s(h.rec) }));
     r.fotos = arr(x.fotos).map(f => ({ src: img(f.src), pie: s(f.pie), fase: FASES.includes(f.fase) ? f.fase : 'General' })).filter(f => f.src);
+    if (!CLASIF.includes(r.clasif)) r.clasif = CLASIF[0];
+    if (!IVA.includes(r.iva)) r.iva = IVA[0];
+    r.mapas = arr(x.mapas).map(m => {
+      const xy = v => Math.min(20000, Math.max(0, Math.round(+v) || 60)), fo = m.fondo && img(m.fondo.src) && +m.fondo.w > 0 && +m.fondo.h > 0;
+      const nodos = arr(m.nodos).map(n => ({ id: s(n.id), tipo: Object.hasOwn(MAPA.TIPOS, n.tipo) ? n.tipo : 'otro', n: s(n.n), ip: s(n.ip), det: s(n.det), cant: s(n.cant), x: xy(n.x), y: xy(n.y) })), ids = new Set(nodos.map(n => n.id));
+      return { t: s(m.t), nota: s(m.nota), ancha: !!m.ancha, fondo: fo ? { src: m.fondo.src, w: +m.fondo.w, h: +m.fondo.h } : null, nodos, enlaces: arr(m.enlaces).filter(e => ids.has(e.a) && ids.has(e.b)).map(e => ({ a: e.a, b: e.b, tipo: Object.hasOwn(MAPA.ENLACES, e.tipo) ? e.tipo : 'Cobre', et: s(e.et), sug: !!e.sug })) };
+    });
     r.ocultarClaves = x.ocultarClaves !== false;
-    ['tecnico', 'cliente'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img) }; });
+    ['tecnico', 'cliente', 'visto'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img) }; });
     r.mod = +x.mod || Date.now();
     return r;
   }
@@ -63,11 +71,11 @@
   const logo = () => `<button class="marca" data-a="inicio" aria-label="Ir a la lista de informes"><img src="${window.LOGO}" alt="Conéctate"><b>Informes técnicos</b></button>`;
   async function pintarLista() {
     modo = 'lista'; R = null; document.title = 'Informes técnicos · Conéctate';
-    try { listado = (await ALMACEN.lista()).sort((a, b) => b.mod - a.mod); }
+    try { listado = (await ALMACEN.lista()).map(normalizar).filter(Boolean).sort((a, b) => b.mod - a.mod); }
     catch (e) { console.error(e); listado = []; aviso('Este navegador no permite guardar datos. Prueba fuera del modo privado.', true); }
     barra.innerHTML = logo() + '<div class="acc"><button class="btn" data-a="empresa">Mi empresa</button></div>';
     vista.innerHTML = `<div class="cont">
-      <h1>Nuevo informe</h1>
+      <h1>Nuevo informe</h1><p class="nota">Elige el tipo de trabajo. Podrás agregar o quitar secciones después.</p>
       <div class="plant">${Object.entries(PLANTILLAS).map(([k, p]) => `<button data-a="nuevo" data-v="${k}"><b>${p.t}</b><span>${p.d}</span></button>`).join('')}</div>
       <div class="fila-t"><h2>Mis informes</h2><div class="acc"><label class="btn">Importar copia<input type="file" id="imp" accept=".json,application/json" class="oculto"></label>${listado.length ? '<button class="btn" data-a="copiaTodo">Copia de todos</button>' : ''}</div></div>
       ${listado.length > 5 ? '<input id="buscar" type="search" placeholder="Buscar por cliente, número o título" aria-label="Buscar informe">' : ''}
@@ -90,33 +98,34 @@
 
   function barraEditor() {
     const v = modo === 'ver';
-    barra.innerHTML = logo() + `<div class="modo"><button data-a="editar" aria-pressed="${!v}">Editar</button><button data-a="ver" aria-pressed="${v}">Vista previa</button></div><div class="acc"><span id="guardado">Guardado en este dispositivo</span>${v ? '<button class="btn pri" data-a="pdf">Guardar PDF</button>' : ''}</div>`;
+    barra.innerHTML = logo() + `<div class="modo"><button data-a="editar" aria-pressed="${!v}">Editar</button><button data-a="ver" aria-pressed="${v}">Vista previa</button></div><div class="acc"><span id="guardado">Guardado en este dispositivo</span>${v ? '<button class="btn pri" data-a="pdf"><span class="largo">Guardar&nbsp;</span>PDF</button>' : ''}</div>`;
   }
   function pintarEditor() {
     modo = 'editar'; barraEditor();
-    vista.innerHTML = `<div class="editor"><nav aria-label="Secciones">${SECCIONES.map(s => `<div class="nav-i ${s.id === sec ? 'on' : ''} ${s.fija || R.sec.includes(s.id) ? '' : 'off'}">${s.fija ? '<span class="hueco"></span>' : `<input type="checkbox" data-sec="${s.id}" ${R.sec.includes(s.id) ? 'checked' : ''} aria-label="Incluir ${s.t}">`}<button data-a="sec" data-v="${s.id}" ${s.id === sec ? 'aria-current="true"' : ''}>${s.t}</button></div>`).join('')}</nav>
-      <div class="selmovil"><label>Sección<select id="selsec">${SECCIONES.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${s.t}${s.fija || R.sec.includes(s.id) ? '' : ' (no incluida)'}</option>`).join('')}</select></label></div><section id="panel"></section></div>`;
+    vista.innerHTML = `<div class="editor"><nav aria-label="Secciones">${SECCIONES.map((s, i) => `${s.g !== SECCIONES[i - 1]?.g ? `<p>${s.g}</p>` : ''}<div class="nav-i ${s.id === sec ? 'on' : ''} ${s.fija || R.sec.includes(s.id) ? '' : 'off'}">${s.fija ? '<span class="hueco"></span>' : `<input type="checkbox" data-sec="${s.id}" ${R.sec.includes(s.id) ? 'checked' : ''} aria-label="Incluir ${s.t}">`}<button data-a="sec" data-v="${s.id}" ${s.id === sec ? 'aria-current="true"' : ''}>${s.t}</button></div>`).join('')}</nav>
+      <div class="selmovil"><label>Sección<select id="selsec">${[...new Set(SECCIONES.map(s => s.g))].map(g => `<optgroup label="${g}">${SECCIONES.filter(s => s.g === g).map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${s.t}${s.fija || R.sec.includes(s.id) ? '' : ' (no incluida)'}</option>`).join('')}</optgroup>`).join('')}</select></label></div><section id="panel"></section></div>`;
     pintarSec();
   }
   const campo = (k, l, tipo, cl) => { const v = k.split('.').reduce((o, p) => o[p], R); return `<label class="${cl || ''}">${l}<input type="${tipo || 'text'}" data-k="${k}" value="${esc(v)}"></label>`; };
   const opc = (l, v) => l.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('');
 
   const PANEL = {
-    general: () => `<div class="caja"><h3>Informe</h3><div class="campos">${campo('titulo', 'Título', '', 'ancho')}${campo('proyecto', 'Nombre del proyecto', '', 'ancho')}${campo('numero', 'Número')}${campo('fecha', 'Fecha del informe', 'date')}<label>Estado<select data-k="estado">${opc(['Borrador', 'Final'], R.estado)}</select></label>${campo('orden', 'Orden o contrato')}</div></div>
-      <div class="caja"><h3>Cliente</h3><div class="campos">${campo('cliente.empresa', 'Empresa o nombre')}${campo('cliente.contacto', 'Persona de contacto')}${campo('cliente.tel', 'Teléfono', 'tel')}${campo('cliente.email', 'Correo', 'email')}${campo('cliente.dir', 'Dirección', '', 'ancho')}</div></div>
-      <div class="caja"><h3>Trabajo</h3><div class="campos">${campo('sitio', 'Lugar del trabajo (si es distinto a la dirección)', '', 'ancho')}${campo('inicio', 'Inicio', 'date')}${campo('fin', 'Fin', 'date')}${campo('tecnico', 'Técnico responsable')}</div></div>`,
+    general: () => `<div class="caja"><h3>Informe</h3><div class="campos">${campo('titulo', 'Título', '', 'ancho')}${campo('proyecto', 'Nombre del proyecto', '', 'ancho')}${campo('numero', 'Número')}${campo('fecha', 'Fecha del informe', 'date')}<label>Estado<select data-k="estado">${opc(['Borrador', 'Final'], R.estado)}</select></label>${campo('version', 'Versión')}<label>Clasificación<select data-k="clasif">${opc(CLASIF, R.clasif)}</select></label>${campo('orden', 'Contrato u orden')}${campo('nog', 'NOG de Guatecompras (si aplica)')}</div></div>
+      <div class="caja"><h3>Cliente o institución</h3><div class="campos">${campo('cliente.empresa', 'Institución, empresa o nombre', '', 'ancho')}${campo('cliente.dep', 'Unidad o dependencia', '', 'ancho')}${campo('cliente.contacto', 'Dirigido a')}${campo('cliente.cargo', 'Cargo')}${campo('cliente.tel', 'Teléfono', 'tel')}${campo('cliente.email', 'Correo', 'email')}${campo('cliente.dir', 'Dirección', '', 'ancho')}</div></div>
+      <div class="caja"><h3>Trabajo</h3><div class="campos">${campo('sitio', 'Lugar del trabajo (si es distinto a la dirección)', '', 'ancho')}${campo('inicio', 'Inicio', 'date')}${campo('fin', 'Fin', 'date')}${campo('tecnico', 'Elaborado por (técnico responsable)')}${campo('reviso', 'Revisado por')}${campo('aprobo', 'Aprobado por')}</div></div>`,
     texto: s => `<div class="caja"><textarea data-k="${s.id}" rows="12" aria-label="${s.t}">${esc(R[s.id])}</textarea>${s.id === 'resumen' ? '<button class="btn" data-a="redactar">Redactar con los datos registrados</button>' : ''}</div>`,
     normas: () => `<div class="caja checks">${[...new Set([...NORMAS, ...R.normas])].map(n => `<label><input type="checkbox" data-norma="${esc(n)}" ${R.normas.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}<div class="agrega"><input id="otraNorma" placeholder="Otra norma o especificación" aria-label="Otra norma"><button class="btn" data-a="norma">Agregar</button></div></div>`,
     tabla: s => `${s.generador ? `<details class="caja"><summary>Crear varios puntos a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="D-"></label><label>Desde<input id="gDe" type="number" min="0" value="${R.puntos.length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="24"></label><label>Categoría<select id="gCat">${opc(s.cols.find(c => c.k === 'cat').op, 'Cat 6')}</select></label><label>Panel<input id="gPan" value="PP1"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear puntos</button></details>` : ''}
-      <div class="caja t"><div class="tabla"><table><thead><tr>${s.cols.map(c => `<th style="min-width:${Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${s.cols.map(c => `<td data-l="${c.l}">${c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div><button class="btn" data-a="fila">Agregar ${s.fila}</button><p class="nota">Puedes copiar celdas de Excel y pegarlas en una casilla de texto: se llenan las filas necesarias.</p></div>`,
+      <div class="caja t"><div class="tabla"><table><thead><tr>${s.cols.map(c => `<th style="min-width:${Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${s.cols.map(c => `<td data-l="${c.l}">${c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}<button class="btn" data-a="fila">Agregar ${s.fila}</button><p class="nota">Puedes copiar celdas de Excel y pegarlas en una casilla de texto: se llenan las filas necesarias.</p></div>`,
     configs: () => `<div class="caja"><label class="chk"><input type="checkbox" data-claves ${R.ocultarClaves ? 'checked' : ''}>Ocultar contraseñas en el informe</label><p class="nota">Reconoce los formatos más comunes (MikroTik, Cisco y similares). Revisa siempre la vista previa. El texto original sí se conserva en tu copia.</p></div>` + R.configs.map((c, i) => `<div class="caja"><div class="campos"><label>Equipo o tema<input data-o="configs.${i}.t" value="${esc(c.t)}" placeholder="Router principal: firewall"></label><label>Explicación para el cliente<input data-o="configs.${i}.nota" value="${esc(c.nota)}"></label><label class="ancho">Configuración<textarea class="mono" spellcheck="false" rows="9" data-o="configs.${i}.texto">${esc(c.texto)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="configs.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="configs">Agregar configuración</button>',
     hallazgos: () => R.hallazgos.map((h, i) => `<div class="caja"><div class="campos"><label>Prioridad<select data-o="hallazgos.${i}.sev">${opc(SEV, h.sev)}</select></label><label>Hallazgo<input data-o="hallazgos.${i}.t" value="${esc(h.t)}"></label><label class="ancho">Descripción<textarea rows="3" data-o="hallazgos.${i}.d">${esc(h.d)}</textarea></label><label class="ancho">Acción recomendada<textarea rows="2" data-o="hallazgos.${i}.rec">${esc(h.rec)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="hallazgos.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="hallazgos">Agregar hallazgo</button>',
     fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Se reducen automáticamente para que el PDF no pese demasiado.</p></div><div class="gal">${R.fotos.map((f, i) => `<div class="caja"><img src="${esc(f.src)}" alt="Foto ${i + 1}"><label>Momento<select data-o="fotos.${i}.fase">${opc(FASES, f.fase)}</select></label><label>Descripción<input data-o="fotos.${i}.pie" value="${esc(f.pie)}"></label><div class="acc"><button class="btn s" data-a="sube" data-v="${i}" ${i ? '' : 'disabled'}>Mover antes</button><button class="btn s rojo" data-a="quitarO" data-v="fotos.${i}">Quitar</button></div></div>`).join('')}</div>`,
-    firmas: () => `<div class="caja"><div class="campos">${campo('fechaEntrega', 'Fecha de entrega', 'date')}<label class="ancho">Observaciones de la entrega<textarea rows="3" data-k="obsEntrega">${esc(R.obsEntrega)}</textarea></label></div></div><div class="dos">${[['tecnico', 'Quien entrega'], ['cliente', 'Quien recibe']].map(([k, t]) => `<div class="caja"><h3>${t}</h3><div class="campos">${campo(`firmas.${k}.nombre`, 'Nombre')}${campo(`firmas.${k}.cargo`, 'Cargo')}</div><canvas class="firma" data-f="${k}" width="800" height="300" aria-label="Espacio para firmar: ${t}"></canvas><button class="btn s" data-a="borraFirma" data-v="${k}">Borrar firma</button></div>`).join('')}</div><p class="nota">Firma con el dedo o el ratón. Si lo dejas en blanco, queda la línea para firmar en papel.</p>`
+    firmas: () => `<div class="caja"><div class="campos">${campo('fechaEntrega', 'Fecha de entrega', 'date')}<label class="ancho">Observaciones de la entrega<textarea rows="3" data-k="obsEntrega">${esc(R.obsEntrega)}</textarea></label></div></div><div class="dos">${[['tecnico', 'Quien entrega'], ['cliente', 'Quien recibe'], ['visto', 'Visto bueno (opcional)']].map(([k, t]) => `<div class="caja"><h3>${t}</h3><div class="campos">${campo(`firmas.${k}.nombre`, 'Nombre')}${campo(`firmas.${k}.cargo`, 'Cargo')}</div><canvas class="firma" data-f="${k}" width="800" height="300" aria-label="Espacio para firmar: ${t}"></canvas><button class="btn s" data-a="borraFirma" data-v="${k}">Borrar firma</button></div>`).join('')}</div><p class="nota">Firma con el dedo o el ratón. Si lo dejas en blanco, queda la línea para firmar en papel. El visto bueno solo aparece si escribes un nombre o firmas.</p>`
   };
   function pintarSec() {
     const s = def(sec), on = s.fija || R.sec.includes(sec);
     $('#panel').innerHTML = `<h1>${s.t}</h1>${s.ayuda ? `<p class="nota">${s.ayuda}</p>` : ''}${on ? '' : '<div class="caja aviso-off">Esta sección no está incluida en el informe. <button class="btn s" data-a="incluir">Incluir</button></div>'}` + PANEL[s.tipo](s) + pasos();
+    if (s.tipo === 'mapas') pintarMapa();
     if (s.tipo === 'firmas') document.querySelectorAll('.firma').forEach(firmar);
   }
   function pasos() {
@@ -133,7 +142,7 @@
     st.textContent = INFORME.cssPagina(R, em);
     escalar();
   }
-  function escalar() { const i = $('.hojas .informe'); if (i) { i.style.zoom = 1; i.style.zoom = Math.min(1, $('.hojas').clientWidth / i.offsetWidth); } }
+  function escalar() { const i = $('.hojas .informe'); if (i) { i.style.zoom = 1; if (innerWidth > 820) i.style.zoom = Math.min(1, $('.hojas').clientWidth / i.offsetWidth); } }
   addEventListener('resize', escalar);
   addEventListener('beforeprint', () => { const i = $('.informe'); if (i) i.style.zoom = 1; });
   addEventListener('afterprint', () => { escalar(); if (R) document.title = 'Informes técnicos · Conéctate'; });
@@ -159,26 +168,112 @@
     } finally { URL.revokeObjectURL(u); }
   }
 
+  /* ---------- Mapas de red ---------- */
+  PANEL.mapas = () => {
+    const m = R.mapas[mi];
+    if (!m) return `<div class="caja vacio-m"><p>Aún no hay mapas en este informe.</p><div class="acc"><button class="btn pri" data-a="mapaEquipos">Generar desde equipos</button><button class="btn" data-a="mapaNuevo">Empezar en blanco</button></div></div>`;
+    const tipos = v => Object.entries(MAPA.TIPOS).map(([k, x]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${x[0]}</option>`).join('');
+    return `<div class="acc pest">${R.mapas.map((x, i) => `<button class="btn s ${i === mi ? 'sel' : ''}" data-a="mapaVer" data-v="${i}" aria-pressed="${i === mi}">${esc(x.t || 'Mapa ' + (i + 1))}</button>`).join('')}<button class="btn s" data-a="mapaNuevo">Nuevo mapa</button></div>
+      <div class="caja"><div class="campos"><label>Título del mapa<input data-o="mapas.${mi}.t" value="${esc(m.t)}" placeholder="Topología general"></label><label>Descripción<input data-o="mapas.${mi}.nota" value="${esc(m.nota)}"></label></div><label class="chk"><input type="checkbox" data-ancha ${m.ancha ? 'checked' : ''}>Usar una página horizontal completa en el PDF</label></div>
+      <div class="caja"><div class="herr"><label>Tipo de equipo<select id="mTipo">${tipos('switch')}</select></label><button class="btn pri" data-a="nodo">Agregar</button><button class="btn" data-a="mapaEquipos">Traer de equipos</button><button class="btn" data-a="mapaOrdenar" ${m.fondo ? 'disabled' : ''}>Ordenar</button><label class="btn">${m.fondo ? 'Cambiar plano' : 'Poner plano de fondo'}<input type="file" id="plano" accept="image/*" class="oculto"></label>${m.fondo ? '<button class="btn" data-a="sinPlano">Quitar plano</button>' : ''}<button class="btn" data-a="mapaPng">Descargar imagen</button></div>
+      <div class="lienzo"><svg id="lienzo" ${MAPA.FUENTE} aria-label="Mapa editable"></svg></div><div id="leyenda"></div></div>
+      <div id="ficha-nodo"></div><button class="btn s rojo" data-a="mapaQuitar">Eliminar este mapa</button>`;
+  };
+  function dibujar() {
+    const v = $('#lienzo'), m = R.mapas[mi]; if (!v || !m) return;
+    const [w, h] = MAPA.lienzo(m); v.setAttribute('viewBox', `0 0 ${w} ${h}`); v.innerHTML = MAPA.interior(m, ms); v.classList.toggle('uniendo', uniendo);
+    $('#leyenda').innerHTML = MAPA.leyenda(m);
+  }
+  const nombre = n => n.n || MAPA.TIPOS[n.tipo][0];
+  function fichaNodo() {
+    const c = $('#ficha-nodo'), m = R.mapas[mi]; if (!c || !m) return;
+    const i = m.nodos.findIndex(n => n.id === ms), n = m.nodos[i], p = `mapas.${mi}.`, sug = m.enlaces.filter(e => e.sug).length;
+    const av = sug ? `<div class="caja aviso-off">Se sugirieron ${sug} conexión(es) según el tipo de equipo. Revísalas y confirma que coinciden con la instalación. <button class="btn s" data-a="confirmar">Confirmar conexiones</button></div>` : '';
+    if (!n) { c.innerHTML = av + `<p class="nota">${m.nodos.length ? 'Toca un equipo del mapa para editarlo o conectarlo.' : 'Agrega el primer equipo.'}</p>`; return; }
+    const en = m.enlaces.map((e, k) => [e, k]).filter(([e]) => e.a === ms || e.b === ms);
+    c.innerHTML = av + `<div class="caja"><h3>Equipo seleccionado</h3><div class="campos tres"><label>Nombre<input data-o="${p}nodos.${i}.n" value="${esc(n.n)}"></label><label>Tipo<select data-o="${p}nodos.${i}.tipo">${Object.entries(MAPA.TIPOS).map(([k, x]) => `<option value="${k}" ${k === n.tipo ? 'selected' : ''}>${x[0]}</option>`).join('')}</select></label><label>IP<input data-o="${p}nodos.${i}.ip" value="${esc(n.ip)}"></label><label>Detalle<input data-o="${p}nodos.${i}.det" value="${esc(n.det)}" placeholder="Modelo o ubicación"></label><label>Cantidad<input data-o="${p}nodos.${i}.cant" value="${esc(n.cant)}" inputmode="numeric" placeholder="1"></label></div>
+      <h3 class="sep">Conexiones</h3>${en.map(([e, k]) => `<div class="con"><b>${esc(nombre(m.nodos.find(x => x.id === (e.a === ms ? e.b : e.a))))}</b><select data-o="${p}enlaces.${k}.tipo" aria-label="Medio">${opc(Object.keys(MAPA.ENLACES), e.tipo)}</select><input data-o="${p}enlaces.${k}.et" value="${esc(e.et)}" placeholder="Puerto o velocidad" aria-label="Etiqueta"><button class="quitar" data-a="sinEnlace" data-v="${k}" aria-label="Quitar conexión">✕</button></div>`).join('') || '<p class="nota">Sin conexiones.</p>'}
+      <div class="acc"><select id="mCon" aria-label="Conectar con">${m.nodos.filter(x => x.id !== ms && !en.some(([e]) => e.a === x.id || e.b === x.id)).map(x => `<option value="${esc(x.id)}">${esc(nombre(x))}${x.ip ? ' · ' + esc(x.ip) : ''}</option>`).join('')}</select><button class="btn" data-a="unir">Conectar</button><button class="btn" data-a="unirToque" aria-pressed="${uniendo}">${uniendo ? 'Toca el otro equipo…' : 'Conectar tocando'}</button><button class="btn rojo" data-a="sinNodo">Eliminar equipo</button></div></div>`;
+  }
+  function conectar(a, b) {
+    const m = R.mapas[mi]; if (!b || a === b || m.enlaces.some(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) return;
+    const en = id => ['medidor', 'paneles', 'inversor', 'bateria', 'ups', 'tablero'].includes(m.nodos.find(n => n.id === id).tipo);
+    m.enlaces.push({ a, b, tipo: en(a) && en(b) ? 'Eléctrico' : 'Cobre', et: '', sug: false }); cambio();
+  }
+  function pintarMapa() {
+    const v = $('#lienzo'); if (!v) return;
+    dibujar(); fichaNodo();
+    let g = null;
+    const pt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(v.getScreenCTM().inverse());
+    v.onpointerdown = e => {
+      const id = e.target.closest('[data-n]')?.dataset.n;
+      if (uniendo && id && id !== ms) { conectar(ms, id); uniendo = false; dibujar(); return fichaNodo(); }
+      uniendo = false; ms = id || null;
+      if (id) { const n = R.mapas[mi].nodos.find(x => x.id === id), p = pt(e); g = { n, dx: n.x - p.x, dy: n.y - p.y }; v.setPointerCapture(e.pointerId); }
+      dibujar(); fichaNodo();
+    };
+    v.onpointermove = e => { if (!g) return; const p = pt(e); g.n.x = Math.max(60, Math.round((p.x + g.dx) / 5) * 5); g.n.y = Math.max(40, Math.round((p.y + g.dy) / 5) * 5); g.mov = true; dibujar(); };
+    v.onpointerup = v.onpointercancel = () => { if (g?.mov) cambio(); g = null; };
+    v.onkeydown = e => {
+      const id = e.target.closest('[data-n]')?.dataset.n, d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+      if (!id || !(d || e.key === 'Enter')) return;
+      e.preventDefault(); if (uniendo && id !== ms && !d) { conectar(ms, id); uniendo = false; } else ms = id;
+      if (d) { const n = R.mapas[mi].nodos.find(x => x.id === id); n.x = Math.max(60, n.x + d[0]); n.y = Math.max(40, n.y + d[1]); cambio(); }
+      dibujar(); fichaNodo(); v.querySelector(`[data-n="${CSS.escape(id)}"]`)?.focus();
+    };
+  }
+  function ACC_MAPA() {
+    const M = () => R.mapas[mi], fin = () => { cambio(); pintarSec(); }, nuevo = () => { R.mapas.push({ t: '', nota: '', ancha: false, fondo: null, nodos: [], enlaces: [] }); mi = R.mapas.length - 1; ms = null; };
+    return {
+      mapaNuevo() { nuevo(); fin(); },
+      mapaVer(i) { mi = +i; ms = null; uniendo = false; pintarSec(); },
+      mapaQuitar() { if (confirm('¿Eliminar este mapa?')) { R.mapas.splice(mi, 1); mi = 0; ms = null; fin(); } },
+      mapaEquipos() {
+        if (!R.equipos.some(f => f.n || f.tipo || f.mod)) return aviso('Primero llena la tabla «Equipos instalados».', true);
+        if (!M()) nuevo();
+        const k = MAPA.traer(M(), R.equipos, uid); if (k && !M().fondo) MAPA.ordenar(M());
+        if (M().nodos.length > 9) M().ancha = true;
+        fin(); aviso(k ? k + ' equipo(s) agregados al mapa' : 'El mapa ya tiene todos los equipos de la tabla');
+      },
+      mapaOrdenar() { MAPA.ordenar(M()); fin(); },
+      nodo() { const m = M(), i = m.nodos.length, n = { id: uid(), tipo: $('#mTipo').value, n: '', ip: '', det: '', cant: '', x: 90 + i % 6 * 150, y: 70 + Math.floor(i / 6) % 4 * 120 }; m.nodos.push(n); ms = n.id; cambio(); dibujar(); fichaNodo(); },
+      unir() { conectar(ms, $('#mCon').value); dibujar(); fichaNodo(); },
+      unirToque() { uniendo = !uniendo; dibujar(); fichaNodo(); },
+      sinEnlace(k) { M().enlaces.splice(+k, 1); cambio(); dibujar(); fichaNodo(); },
+      sinNodo() { const m = M(); m.nodos = m.nodos.filter(n => n.id !== ms); m.enlaces = m.enlaces.filter(e => e.a !== ms && e.b !== ms); ms = null; cambio(); dibujar(); fichaNodo(); },
+      confirmar() { M().enlaces.forEach(e => e.sug = false); cambio(); fichaNodo(); },
+      sinPlano() { M().fondo = null; fin(); },
+      async mapaPng() {
+        const m = M(); if (!m.nodos.length && !m.fondo) return aviso('El mapa está vacío.', true);
+        const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(MAPA.svg(m)); await i.decode();
+        const k = Math.min(2, 6000 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * k; c.height = i.naturalHeight * k;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
+        const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = (R.numero + ' - ' + (m.t || 'Mapa de red')).replace(/[\\/:*?"<>|]+/g, ' ') + '.png'; a.click();
+      }
+    };
+  }
+
   /* ---------- Acciones ---------- */
-  const filaNueva = s => Object.fromEntries(s.cols.map(c => [c.k, c.op ? c.op[0] : '']));
+  const filaNueva = s => Object.fromEntries(s.cols.filter(c => !c.calc).map(c => [c.k, c.op ? c.op[0] : '']));
   const poner = (ruta, v) => { const p = ruta.split('.'), u = p.pop(); p.reduce((o, k) => o[k], R)[u] = v; cambio(); };
   const A = {
     async inicio() { if (await asegurar()) pintarLista(); },
     empresa: pintarEmpresa,
     guardarEmpresa() { const e = {}; document.querySelectorAll('[data-e]').forEach(i => e[i.dataset.e] = i.value.trim()); ALMACEN.guardarEmpresa(e); aviso('Datos de la empresa guardados'); pintarLista(); },
-    async nuevo(k) { const p = PLANTILLAS[k], r = base(); Object.assign(r, { tipo: k, titulo: p.titulo, sec: [...p.sec], alcance: p.alcance, numero: await siguiente() }); R = r; sec = 'general'; await guardar(); pintarEditor(); scrollTo(0, 0); },
-    async abrir(id) { R = await ALMACEN.leer(id); sec = 'general'; pintarEditor(); scrollTo(0, 0); },
+    async nuevo(k) { const p = PLANTILLAS[k], r = base(); Object.assign(r, { tipo: k, titulo: p.titulo, sec: [...p.sec], alcance: p.alcance, seguridad: (p.seguridad || []).map(f => ({ ...f })), numero: await siguiente() }); R = r; sec = 'general'; await guardar(); pintarEditor(); scrollTo(0, 0); },
+    async abrir(id) { R = normalizar(await ALMACEN.leer(id)); sec = 'general'; pintarEditor(); scrollTo(0, 0); },
     async duplicar(id) {
-      const r = await ALMACEN.leer(id), n = base();
+      const r = normalizar(await ALMACEN.leer(id)), n = base();
       Object.assign(r, { id: n.id, numero: await siguiente(), estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', orden: '', resumen: '', conclusiones: '', fechaEntrega: '', obsEntrega: '', fotos: [], hallazgos: [], firmas: n.firmas, mod: Date.now() });
       /* Las mediciones pertenecen al trabajo original: no se copian. */
-      ['puntos', 'fibra', 'pruebas'].forEach(t => r[t].forEach(f => { f.res = 'Pendiente'; ['long', 'perd', 'obt', 'obs'].forEach(k => { if (k in f) f[k] = ''; }); }));
+      r.version = '1.0'; r.seguridad.forEach(f => { f.estado = 'Pendiente'; f.obs = ''; }); r.actividades.forEach(f => { f.estado = 'Pendiente'; f.fecha = ''; });
+      SECCIONES.filter(s => s.prueba).map(s => s.id).forEach(t => r[t].forEach(f => { f.res = 'Pendiente'; ['long', 'perd', 'obt', 'obs', 'med', 'voc', 'isc'].forEach(k => { if (k in f) f[k] = ''; }); }));
       R = r; sec = 'general'; await guardar(); pintarEditor(); aviso('Copia creada sin fotos, firmas ni mediciones');
     },
     async borrar(id) { const r = listado.find(x => x.id === id); if (confirm(`¿Eliminar ${r.numero} de ${r.cliente.empresa || 'sin cliente'}? No se puede deshacer.`)) { await ALMACEN.borrar(id); pintarLista(); } },
     copia(id) { const r = listado.find(x => x.id === id); bajar(archivo(r) + '.json', { informes: [r] }); },
     copiaTodo() { bajar('informes-' + hoy() + '.json', { informes: listado }); },
-    sec(id) { sec = id; pintarEditor(); scrollTo(0, 0); },
+    sec(id) { sec = id; mi = 0; ms = null; uniendo = false; pintarEditor(); scrollTo(0, 0); },
     editar: pintarEditor,
     async ver() { await asegurar(); pintarVista(); scrollTo(0, 0); },
     final() { R.estado = 'Final'; cambio(); pintarVista(); },
@@ -198,6 +293,7 @@
     masO(k) { R[k].push(k === 'configs' ? { t: '', nota: '', texto: '' } : { sev: 'Medio', t: '', d: '', rec: '' }); cambio(); pintarSec(); },
     quitarO(v) { const [k, i] = v.split('.'), o = R[k][i]; if ((k === 'fotos' || o.t || o.texto || o.d) && !confirm('¿Quitar este elemento?')) return; R[k].splice(+i, 1); cambio(); pintarSec(); },
     sube(i) { i = +i; [R.fotos[i - 1], R.fotos[i]] = [R.fotos[i], R.fotos[i - 1]]; cambio(); pintarSec(); },
+    ...ACC_MAPA(),
     borraFirma(k) { R.firmas[k].img = ''; cambio(); pintarSec(); }
   };
   document.addEventListener('click', async e => {
@@ -211,19 +307,27 @@
       const p = num(f.perd), l = num(f.lim); f.res = p === null || l === null ? 'Pendiente' : p <= l ? 'Pasa' : 'Falla';
       const s = document.querySelector(`[data-t="${i}.res"]`); if (s) s.value = f.res;
     }
+    def(sec).cols.filter(c => c.calc).forEach(c => { const o = document.querySelector(`[data-c="${i}.${c.k}"]`); if (o) o.textContent = INFORME.fmt(c.calc(f)) || '—'; });
     cambio();
   }
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'buscar') return items(t.value);
     if (!R) return;
-    if (d.k) poner(d.k, t.value); else if (d.o) poner(d.o, t.value); else if (d.t) celda(d.t, t.value);
+    if (d.k) poner(d.k, t.value); else if (d.o) { poner(d.o, t.value); if (sec === 'mapas') dibujar(); } else if (d.t) celda(d.t, t.value);
   });
   document.addEventListener('change', async e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'selsec') return A.sec(t.value);
     if (d.sec) { R.sec = t.checked ? [...R.sec, d.sec] : R.sec.filter(x => x !== d.sec); cambio(); return pintarEditor(); }
     if (d.norma) { R.normas = t.checked ? [...R.normas, d.norma] : R.normas.filter(x => x !== d.norma); return cambio(); }
+    if ('ancha' in d) { R.mapas[mi].ancha = t.checked; return cambio(); }
+    if (t.id === 'plano' && t.files[0]) {
+      const m = R.mapas[mi];
+      try { const src = await reducir(t.files[0]), i = new Image(); i.src = src; await i.decode(); m.fondo = { src, w: i.naturalWidth, h: i.naturalHeight }; cambio(); pintarSec(); }
+      catch (x) { aviso('No se pudo leer el plano. Usa una imagen JPG o PNG.', true); }
+      return;
+    }
     if ('claves' in d) { R.ocultarClaves = t.checked; return cambio(); }
     if (t.id === 'fotos') {
       const r = R; let mal = 0;
@@ -252,7 +356,7 @@
       const n = +i0 + i; if (!R[sec][n]) R[sec].push(filaNueva(s));
       l.split('\t').forEach((v, j) => {
         const col = s.cols[c0 + j]; if (!col) return; v = v.trim();
-        if (col.op) { const n2 = x => x.toLowerCase().replace(/\s/g, ''), o = col.op.find(o => n2(o) === n2(v)); if (o) R[sec][n][col.k] = o; }
+        if (col.calc) return; if (col.op) { const n2 = x => x.toLowerCase().replace(/\s/g, ''), o = col.op.find(o => n2(o) === n2(v)); if (o) R[sec][n][col.k] = o; }
         else if (col.k === 'fecha') { const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); R[sec][n].fecha = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; }
         else R[sec][n][col.k] = v;
       });

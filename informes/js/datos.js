@@ -6,26 +6,47 @@ window.DATOS = (function () {
   const N = (k, l, w) => ({ k, l, w, num: true });
   const S = (k, l, op, w) => ({ k, l, op, w });
 
+  const n = v => window.INFORME.num(v), q = v => window.INFORME.dinero(v);
+  const por = (...v) => v.some(x => x === null) ? null : v.reduce((a, b) => a * b, 1);
+  /* Columna calculada: no se escribe, se obtiene de la misma fila. */
+  const C = (k, l, w, calc) => ({ k, l, w, calc, num: true });
+  const TEN = ['Pendiente', 'Cumple', 'No cumple', 'No aplica'];
+
+  /* g: grupo del menú · prueba: la sección cuenta resultados · total: columna calculada que se suma. */
   const SECCIONES = [
-    { id: 'general', t: 'Datos generales', tipo: 'general', fija: true },
-    { id: 'resumen', t: 'Resumen ejecutivo', tipo: 'texto', ayuda: 'Lo que el cliente debe saber en un minuto: qué se hizo, cómo quedó y qué falta.' },
-    { id: 'alcance', t: 'Objetivo y alcance', tipo: 'texto', ayuda: 'Qué se contrató y qué queda fuera de este trabajo.' },
-    { id: 'normas', t: 'Normas de referencia', tipo: 'normas', ayuda: 'Marca solo las que realmente se aplicaron en el trabajo.' },
-    { id: 'actividades', t: 'Actividades realizadas', tipo: 'tabla', fila: 'actividad', cols: [T('fecha', 'Fecha', 14), T('act', 'Actividad', 50), T('area', 'Área', 20), S('estado', 'Estado', ['Completada', 'En proceso', 'Pendiente'], 16)] },
-    { id: 'puntos', t: 'Puntos de red', tipo: 'tabla', fila: 'punto', generador: true, ayuda: 'El enlace permanente horizontal no debe pasar de 90 m; los que lo superen se señalan en la revisión.', cols: [T('id', 'Punto', 11), T('ubi', 'Ubicación', 25), T('panel', 'Panel / puerto', 16), S('cat', 'Categoría', ['Cat 5e', 'Cat 6', 'Cat 6A', 'Cat 7', 'Cat 8'], 12), N('long', 'Long. (m)', 10), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
-    { id: 'fibra', t: 'Enlaces de fibra óptica', tipo: 'tabla', fila: 'enlace', ayuda: 'Al escribir pérdida y límite, el resultado se calcula solo.', cols: [T('id', 'Enlace', 11), T('ori', 'Origen', 17), T('des', 'Destino', 17), S('tipo', 'Fibra', ['OS2', 'OM3', 'OM4', 'OM5', 'G.652D', 'G.657A'], 11), N('long', 'Long. (m)', 11), N('perd', 'Pérdida (dB)', 11), N('lim', 'Límite (dB)', 10), S('res', 'Resultado', RES, 12)] },
-    { id: 'equipos', t: 'Equipos instalados', tipo: 'tabla', fila: 'equipo', cols: [T('tipo', 'Equipo', 16), T('mod', 'Marca y modelo', 24), T('serie', 'Serie / MAC', 20), T('ubi', 'Ubicación', 18), T('ip', 'IP de gestión', 12), T('fw', 'Firmware', 10)] },
-    { id: 'vlans', t: 'VLAN y direccionamiento IP', tipo: 'tabla', fila: 'red', cols: [T('vid', 'VLAN', 8), T('nom', 'Nombre', 18), T('red', 'Subred', 20), T('gw', 'Puerta de enlace', 18), T('dhcp', 'Rango DHCP', 20), T('uso', 'Uso', 16)] },
-    { id: 'wifi', t: 'Redes inalámbricas', tipo: 'tabla', fila: 'red Wi-Fi', ayuda: 'No escribas contraseñas aquí; entrégalas por un medio aparte.', cols: [T('ssid', 'SSID', 24), S('banda', 'Banda', ['2.4 GHz', '5 GHz', '6 GHz', '2.4 / 5 GHz', '2.4 / 5 / 6 GHz'], 18), S('seg', 'Seguridad', ['WPA2-Personal', 'WPA3-Personal', 'WPA2/WPA3', 'WPA2-Enterprise', 'WPA3-Enterprise', 'Abierta con portal'], 22), T('vlan', 'VLAN', 10), T('uso', 'Uso', 26)] },
-    { id: 'configs', t: 'Configuraciones aplicadas', tipo: 'configs' },
-    { id: 'pruebas', t: 'Pruebas y verificación', tipo: 'tabla', fila: 'prueba', cols: [T('pru', 'Prueba', 28), T('her', 'Herramienta', 18), T('esp', 'Esperado', 18), T('obt', 'Obtenido', 22), S('res', 'Resultado', RES, 14)] },
-    { id: 'hallazgos', t: 'Hallazgos', tipo: 'hallazgos' },
-    { id: 'materiales', t: 'Materiales utilizados', tipo: 'tabla', fila: 'material', cols: [T('desc', 'Descripción', 50), T('marca', 'Marca', 20), N('cant', 'Cantidad', 15), T('uni', 'Unidad', 15)] },
-    { id: 'fotos', t: 'Registro fotográfico', tipo: 'fotos' },
-    { id: 'conclusiones', t: 'Conclusiones', tipo: 'texto' },
-    { id: 'recomendaciones', t: 'Recomendaciones', tipo: 'texto', ayuda: 'Una por línea. Empieza la línea con «- » para mostrarla como viñeta.' },
-    { id: 'garantia', t: 'Garantía y soporte', tipo: 'texto', ayuda: 'Indica plazo, qué cubre y qué la anula.' },
-    { id: 'firmas', t: 'Entrega y firmas', tipo: 'firmas' }
+    { id: 'general', g: 'Documento', t: 'Datos generales', tipo: 'general', fija: true },
+    { id: 'resumen', g: 'Documento', t: 'Resumen ejecutivo', tipo: 'texto', ayuda: 'Lo que la autoridad o gerencia debe saber en un minuto: qué se hizo, cómo quedó y qué falta decidir.' },
+    { id: 'antecedentes', g: 'Documento', t: 'Antecedentes', tipo: 'texto', ayuda: 'Situación encontrada y motivo del trabajo.' },
+    { id: 'alcance', g: 'Documento', t: 'Objetivo y alcance', tipo: 'texto', ayuda: 'Qué se contrató y qué queda fuera de este trabajo.' },
+    { id: 'metodologia', g: 'Documento', t: 'Metodología', tipo: 'texto', ayuda: 'Cómo se ejecutó y se verificó el trabajo, y con qué instrumentos.' },
+    { id: 'normas', g: 'Documento', t: 'Normas de referencia', tipo: 'normas', ayuda: 'Marca solo las que realmente se aplicaron en el trabajo.' },
+    { id: 'actividades', g: 'Documento', t: 'Actividades realizadas', tipo: 'tabla', fila: 'actividad', cols: [T('fecha', 'Fecha', 14), T('act', 'Actividad', 50), T('area', 'Área', 20), S('estado', 'Estado', ['Pendiente', 'En proceso', 'Completada'], 16)] },
+
+    { id: 'mapas', g: 'Redes', t: 'Mapas de red y diagramas', tipo: 'mapas', ayuda: 'Genera el mapa desde la tabla de equipos o agrégalos uno por uno. Arrastra para acomodar.' },
+    { id: 'puntos', g: 'Redes', t: 'Puntos de red', tipo: 'tabla', fila: 'punto', prueba: 'Puntos de red', generador: true, ayuda: 'El enlace permanente horizontal no debe pasar de 90 m; los que lo superen se señalan en la revisión.', cols: [T('id', 'Punto', 11), T('ubi', 'Ubicación', 25), T('panel', 'Panel / puerto', 16), S('cat', 'Categoría', ['Cat 5e', 'Cat 6', 'Cat 6A', 'Cat 7', 'Cat 8'], 12), N('long', 'Long. (m)', 10), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
+    { id: 'fibra', g: 'Redes', t: 'Enlaces de fibra óptica', tipo: 'tabla', fila: 'enlace', prueba: 'Enlaces de fibra', ayuda: 'Al escribir pérdida y límite, el resultado se calcula solo.', cols: [T('id', 'Enlace', 11), T('ori', 'Origen', 17), T('des', 'Destino', 17), S('tipo', 'Fibra', ['OS2', 'OM3', 'OM4', 'OM5', 'G.652D', 'G.657A'], 11), N('long', 'Long. (m)', 11), N('perd', 'Pérdida (dB)', 11), N('lim', 'Límite (dB)', 10), S('res', 'Resultado', RES, 12)] },
+    { id: 'equipos', g: 'Redes', t: 'Equipos instalados', tipo: 'tabla', fila: 'equipo', ayuda: 'Con «Nombre» y «Conectado a» (el nombre de otro equipo) el mapa de red se dibuja solo.', cols: [T('n', 'Nombre', 12), T('tipo', 'Equipo', 13), T('mod', 'Marca y modelo', 17), T('serie', 'Serie / MAC', 15), T('ubi', 'Ubicación', 13), T('ip', 'IP de gestión', 14), T('con', 'Conectado a', 11), T('fw', 'Firmware', 9)] },
+    { id: 'vlans', g: 'Redes', t: 'VLAN y direccionamiento IP', tipo: 'tabla', fila: 'red', cols: [T('vid', 'VLAN', 8), T('nom', 'Nombre', 18), T('red', 'Subred', 20), T('gw', 'Puerta de enlace', 18), T('dhcp', 'Rango DHCP', 20), T('uso', 'Uso', 16)] },
+    { id: 'wifi', g: 'Redes', t: 'Redes inalámbricas', tipo: 'tabla', fila: 'red Wi-Fi', ayuda: 'No escribas contraseñas aquí; entrégalas por un medio aparte.', cols: [T('ssid', 'SSID', 24), S('banda', 'Banda', ['2.4 GHz', '5 GHz', '6 GHz', '2.4 / 5 GHz', '2.4 / 5 / 6 GHz'], 18), S('seg', 'Seguridad', ['WPA2-Personal', 'WPA3-Personal', 'WPA2/WPA3', 'WPA2-Enterprise', 'WPA3-Enterprise', 'Abierta con portal'], 22), T('vlan', 'VLAN', 10), T('uso', 'Uso', 26)] },
+    { id: 'configs', g: 'Redes', t: 'Configuraciones aplicadas', tipo: 'configs' },
+
+    { id: 'tableros', g: 'Electricidad', t: 'Tableros y circuitos', tipo: 'tabla', fila: 'circuito', prueba: 'Circuitos eléctricos', ayuda: 'La revisión avisa si la corriente medida supera el 80 % de la protección.', cols: [T('tab', 'Tablero', 11), T('cir', 'Circuito', 10), T('desc', 'Carga que alimenta', 21), N('volt', 'Voltaje (V)', 10), N('prot', 'Protección (A)', 12), T('cal', 'Calibre', 11), N('med', 'Medido (A)', 11), S('res', 'Resultado', RES, 14)] },
+    { id: 'medelec', g: 'Electricidad', t: 'Mediciones eléctricas', tipo: 'tabla', fila: 'medición', prueba: 'Mediciones eléctricas', ayuda: 'Por ejemplo: voltaje, resistencia de tierra, aislamiento o continuidad.', cols: [T('pto', 'Punto de medición', 22), T('par', 'Parámetro', 20), T('esp', 'Esperado', 14), T('obt', 'Medido', 13), T('ins', 'Instrumento', 17), S('res', 'Resultado', RES, 14)] },
+    { id: 'inversores', g: 'Electricidad', t: 'Inversores y UPS', tipo: 'tabla', fila: 'inversor', prueba: 'Inversores y UPS', cols: [T('id', 'Identificación', 13), S('tipo', 'Tipo', ['Conectado a red', 'Híbrido', 'Aislado', 'Inversor cargador', 'UPS'], 15), T('mod', 'Marca y modelo', 18), T('serie', 'Serie', 13), N('pot', 'Potencia (kW)', 11), T('ent', 'Entrada', 10), T('sal', 'Salida', 10), S('res', 'Resultado', RES, 13)] },
+    { id: 'strings', g: 'Electricidad', t: 'Arreglos de paneles solares', tipo: 'tabla', fila: 'arreglo', prueba: 'Arreglos solares', total: ['kwp', 'Potencia total instalada', 'kWp'], cols: [T('id', 'Arreglo', 12), T('inv', 'Inversor / MPPT', 17), N('cant', 'Paneles', 11), N('w', 'W por panel', 12), N('voc', 'Voc (V)', 11), N('isc', 'Isc (A)', 11), S('res', 'Resultado', RES, 13), C('kwp', 'kWp', 11, f => { const v = por(n(f.cant), n(f.w)); return v === null ? null : v / 1000; })] },
+    { id: 'baterias', g: 'Electricidad', t: 'Banco de baterías', tipo: 'tabla', fila: 'banco', total: ['kwh', 'Energía nominal total', 'kWh'], ayuda: 'Escribe el voltaje y la capacidad de cada batería. La energía es nominal, no la utilizable.', cols: [T('id', 'Banco', 13), S('tec', 'Tecnología', ['Litio (LiFePO4)', 'Litio (otra)', 'AGM', 'Gel', 'Plomo abierto'], 19), T('mod', 'Marca y modelo', 22), N('cant', 'Cantidad', 11), N('v', 'Voltaje (V)', 11), N('ah', 'Capacidad (Ah)', 13), C('kwh', 'kWh', 11, f => { const v = por(n(f.cant), n(f.v), n(f.ah)); return v === null ? null : v / 1000; })] },
+    { id: 'seguridad', g: 'Electricidad', t: 'Verificación de seguridad eléctrica', tipo: 'tabla', fila: 'aspecto', cols: [T('asp', 'Aspecto verificado', 48), S('estado', 'Estado', TEN, 16), T('obs', 'Observación', 36)] },
+
+    { id: 'pruebas', g: 'Resultados', t: 'Pruebas y verificación', tipo: 'tabla', fila: 'prueba', prueba: 'Pruebas', cols: [T('pru', 'Prueba', 28), T('her', 'Herramienta', 18), T('esp', 'Esperado', 18), T('obt', 'Obtenido', 22), S('res', 'Resultado', RES, 14)] },
+    { id: 'hallazgos', g: 'Resultados', t: 'Hallazgos', tipo: 'hallazgos' },
+    { id: 'materiales', g: 'Resultados', t: 'Materiales utilizados', tipo: 'tabla', fila: 'material', cols: [T('desc', 'Descripción', 50), T('marca', 'Marca', 20), N('cant', 'Cantidad', 15), T('uni', 'Unidad', 15)] },
+    { id: 'inversion', g: 'Resultados', t: 'Inversión del proyecto', tipo: 'tabla', fila: 'renglón', total: ['tot', 'Inversión total', 'Q'], ayuda: 'Montos en quetzales. La coma separa miles y el punto, decimales.', cols: [T('ren', 'Renglón', 12), T('desc', 'Descripción', 42), N('cant', 'Cantidad', 12), N('pre', 'Precio unitario (Q)', 17), C('tot', 'Total (Q)', 17, f => por(q(f.cant), q(f.pre)))] },
+    { id: 'fotos', g: 'Resultados', t: 'Registro fotográfico', tipo: 'fotos' },
+
+    { id: 'conclusiones', g: 'Cierre', t: 'Conclusiones', tipo: 'texto' },
+    { id: 'recomendaciones', g: 'Cierre', t: 'Recomendaciones', tipo: 'texto', ayuda: 'Una por línea. Empieza la línea con «- » para mostrarla como viñeta.' },
+    { id: 'garantia', g: 'Cierre', t: 'Garantía y soporte', tipo: 'texto', ayuda: 'Indica plazo, qué cubre y qué la anula.' },
+    { id: 'firmas', g: 'Cierre', t: 'Entrega y firmas', tipo: 'firmas' }
   ];
 
   const NORMAS = [
@@ -33,25 +54,37 @@ window.DATOS = (function () {
     'ANSI/TIA-568.2 · Cableado de par trenzado balanceado', 'ANSI/TIA-568.3 · Cableado de fibra óptica',
     'ANSI/TIA-569 · Rutas y espacios de telecomunicaciones', 'ANSI/TIA-606 · Administración y etiquetado',
     'ANSI/TIA-607 · Puesta a tierra y unión equipotencial', 'ISO/IEC 11801 · Cableado genérico',
-    'IEEE 802.3 · Ethernet y PoE', 'IEEE 802.1Q · VLAN', 'IEEE 802.11 · Redes inalámbricas', 'NFPA 70 (NEC) · Instalaciones eléctricas'
+    'IEEE 802.3 · Ethernet y PoE', 'IEEE 802.1Q · VLAN', 'IEEE 802.11 · Redes inalámbricas',
+    'NFPA 70 (NEC) · Instalaciones eléctricas', 'NFPA 70 (NEC), artículo 250 · Puesta a tierra', 'NFPA 70 (NEC), artículo 690 · Sistemas solares fotovoltaicos',
+    'NFPA 70E · Seguridad eléctrica en el trabajo', 'IEC 62446-1 · Documentación y pruebas de sistemas fotovoltaicos', 'CNEE NTGDR · Generación distribuida renovable (Guatemala)'
   ];
 
-  const comunes = ['resumen', 'alcance', 'actividades', 'fotos', 'conclusiones', 'recomendaciones', 'firmas'];
+  const comunes = ['resumen', 'antecedentes', 'alcance', 'actividades', 'hallazgos', 'fotos', 'conclusiones', 'recomendaciones', 'firmas'];
+  const segura = ['Desenergización y bloqueo antes de intervenir', 'Verificación de ausencia de tensión', 'Uso de equipo de protección personal', 'Conexión de puesta a tierra', 'Apriete de terminales y conexiones', 'Rotulación de tableros y circuitos', 'Cubiertas y espacios de trabajo libres'].map(asp => ({ asp, estado: 'Pendiente', obs: '' }));
   const PLANTILLAS = {
-    cableado: { t: 'Cableado estructurado', d: 'Puntos de red, fibra, certificación, etiquetado y materiales.', titulo: 'Informe de cableado estructurado',
-      sec: [...comunes, 'normas', 'puntos', 'fibra', 'materiales', 'hallazgos'],
+    cableado: { t: 'Cableado estructurado', d: 'Puntos de red, fibra, plano de ubicación y materiales.', titulo: 'Informe de cableado estructurado',
+      sec: [...comunes, 'normas', 'mapas', 'puntos', 'fibra', 'materiales'],
       alcance: 'Documentar la instalación de cableado estructurado, la ubicación e identificación de cada punto de red y los resultados de las pruebas.\n\nEl alcance comprende:\n- Tendido y terminación de cableado.\n- Identificación de puntos, paneles y puertos.\n- Pruebas de los enlaces instalados.' },
-    redes: { t: 'Redes', d: 'Equipos activos, VLAN, direccionamiento, Wi-Fi y pruebas.', titulo: 'Informe de infraestructura de red',
-      sec: [...comunes, 'equipos', 'vlans', 'wifi', 'pruebas', 'hallazgos'],
-      alcance: 'Documentar la infraestructura de red del cliente: equipos activos, segmentación, direccionamiento IP y cobertura inalámbrica.\n\nEl alcance comprende:\n- Inventario de equipos de red.\n- Diseño lógico y direccionamiento.\n- Pruebas de conectividad y servicio.' },
+    redes: { t: 'Infraestructura de red', d: 'Mapa de red, equipos, VLAN, direccionamiento, Wi-Fi y pruebas.', titulo: 'Informe de infraestructura de red',
+      sec: [...comunes, 'mapas', 'equipos', 'vlans', 'wifi', 'pruebas'],
+      alcance: 'Documentar la infraestructura de red: equipos activos, segmentación, direccionamiento IP y cobertura inalámbrica.\n\nEl alcance comprende:\n- Inventario de equipos de red.\n- Mapa de red y direccionamiento.\n- Pruebas de conectividad y servicio.' },
     config: { t: 'Configuración de equipos', d: 'Parámetros aplicados en routers, switches, AP o firewall.', titulo: 'Informe de configuración de equipos',
-      sec: [...comunes, 'equipos', 'vlans', 'configs', 'pruebas'],
+      sec: [...comunes, 'mapas', 'equipos', 'vlans', 'configs', 'pruebas'],
       alcance: 'Documentar la configuración aplicada en los equipos de red y su verificación.\n\nEl alcance comprende:\n- Identificación de los equipos intervenidos.\n- Parámetros y configuraciones aplicadas.\n- Pruebas posteriores al cambio.' },
-    completo: { t: 'Proyecto completo', d: 'Todas las secciones, para la entrega final de una obra.', titulo: 'Informe de entrega de proyecto',
-      sec: SECCIONES.filter(s => !s.fija).map(s => s.id),
+    electrico: { t: 'Instalación eléctrica', d: 'Tableros, circuitos, mediciones y verificación de seguridad.', titulo: 'Informe de instalación eléctrica',
+      sec: [...comunes, 'normas', 'tableros', 'medelec', 'seguridad', 'materiales'], seguridad: segura,
+      alcance: 'Documentar los trabajos realizados en el área eléctrica y los resultados de su verificación.\n\nEl alcance comprende:\n- Identificación de tableros, circuitos y protecciones.\n- Mediciones eléctricas.\n- Verificación de condiciones de seguridad.' },
+    inversores: { t: 'Inversores y energía solar', d: 'Inversores, UPS, paneles, baterías y puesta en marcha.', titulo: 'Informe de instalación de inversores',
+      sec: [...comunes, 'normas', 'mapas', 'inversores', 'strings', 'baterias', 'medelec', 'seguridad', 'materiales'], seguridad: segura,
+      alcance: 'Documentar la instalación y puesta en marcha del sistema de inversores y sus componentes.\n\nEl alcance comprende:\n- Identificación de inversores, paneles y baterías.\n- Diagrama general del sistema.\n- Mediciones y pruebas de puesta en marcha.' },
+    inversion: { t: 'Proyecto de inversión', d: 'Justificación, alcance, montos por renglón y total.', titulo: 'Informe de proyecto de inversión',
+      sec: ['resumen', 'antecedentes', 'alcance', 'metodologia', 'actividades', 'inversion', 'conclusiones', 'recomendaciones', 'firmas'],
+      alcance: 'Presentar el alcance del proyecto y la inversión que requiere, detallada por renglón.' },
+    completo: { t: 'Proyecto completo de red', d: 'Cableado, equipos, configuración y pruebas en un solo documento.', titulo: 'Informe de entrega de proyecto',
+      sec: SECCIONES.filter(s => !s.fija && s.g !== 'Electricidad' && s.id !== 'inversion').map(s => s.id),
       alcance: 'Documentar la entrega del proyecto de infraestructura de red: cableado, equipos activos, configuración y pruebas de funcionamiento.' }
   };
 
   const EMPRESA = { nombre: 'Conéctate Soporte y Tecnologías', nit: '', tel: '+502 5646-6948', email: 'soporte@conectategt.online', web: 'conectategt.online', dir: '' };
-  return { SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
+  return { CLASIF: ['Uso interno', 'Público', 'Confidencial'], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
 })();
