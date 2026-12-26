@@ -25,6 +25,9 @@ Dirección al publicarse: `https://conectategt.online/informes/`
 El texto completo de las configuraciones, contraseñas incluidas, se guarda en la nube y en las copias `.json`; solo se oculta en el PDF. Evita pegar claves reales y no subas las copias a este repositorio.
 
 ## Preparar Supabase (una sola vez)
+Ya se aplicó en `calculadora-login`. Estos pasos solo hacen falta si se cambia de proyecto.
+El plan gratuito pausa los proyectos sin uso; si la aplicación deja de sincronizar, revisa en el panel de Supabase si hay que reactivarlo.
+
 1. En el proyecto `calculadora-login`, abre **SQL Editor**, pega todo `supabase.sql` y ejecútalo. Debe mostrar `rls_enabled = true` en las dos tablas.
 2. En **Authentication > URL Configuration**, confirma que `https://conectategt.online/**` esté en Redirect URLs.
 
