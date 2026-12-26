@@ -7,6 +7,11 @@ window.NUBE = (function () {
   try { if (C.url && C.key && window.supabase) sb = window.supabase.createClient(C.url, C.key); } catch (e) { console.error(e); }
   const poner = (t, mal) => { estado = { t, mal: !!mal }; aviso('estado'); };
   const uid = () => sesion?.user?.id || null;
+  /* Usuario con sesión guardada en este equipo, aunque aún no haya señal para renovarla. */
+  function cuenta() {
+    if (uid()) return uid();
+    try { return JSON.parse(localStorage.getItem('sb-' + new URL(C.url).hostname.split('.')[0] + '-auth-token'))?.user?.id || null; } catch (e) { return null; }
+  }
   const listo = () => sb && uid() && ALMACEN.uid === uid();
 
   /* ---- Imágenes: en la nube se guardan aparte y el informe lleva solo la referencia ---- */
@@ -116,7 +121,7 @@ window.NUBE = (function () {
     return fallo;
   }
   function mensaje(e) {
-    if (!navigator.onLine || /fetch|network/i.test(e.message || '')) return 'Sin conexión. Guardado en este dispositivo';
+    if (!navigator.onLine || /fetch|network/i.test(e.message || '')) return 'Sin conexión. Guardado en este equipo';
     if (['42P01', 'PGRST205', 'PGRST202'].includes(e.code) || /bucket not found/i.test(e.message || '')) return 'Falta preparar la base de datos (supabase.sql)';
     if (e.code === 'PGRST301' || /jwt/i.test(e.message || '')) return 'Inicia sesión de nuevo para sincronizar';
     return 'No se pudo sincronizar. Se intentará de nuevo';
@@ -127,9 +132,9 @@ window.NUBE = (function () {
     if (corriendo) { otra = true; return corriendo; }
     corriendo = (async () => {
       do {
-        otra = false; poner('Sincronizando…');
+        otra = false; poner('Guardando…');
         const f = navigator.locks ? await navigator.locks.request('informes-sync', vuelta) : await vuelta();
-        if (f) { poner(mensaje(f), true); tiempo = setTimeout(sincronizar, 60000); } else poner('Sincronizado');
+        if (f) { poner(mensaje(f), true); tiempo = setTimeout(sincronizar, 60000); } else poner('Guardado');
       } while (otra && listo());
     })().catch(e => { console.error(e); poner(mensaje(e), true); }).finally(() => { corriendo = null; aviso('datos'); });
     return corriendo;
@@ -142,7 +147,7 @@ window.NUBE = (function () {
   const ERR = [[/invalid login/i, 'Correo o contraseña incorrectos.'], [/not confirmed/i, 'Confirma tu correo antes de entrar.'], [/rate limit|too many/i, 'Demasiados intentos. Espera unos minutos.'], [/fetch|network/i, 'No hay conexión con el servidor.'], [/password/i, 'La contraseña no cumple los requisitos o es igual a la anterior.']];
   const err = e => e ? (ERR.find(x => x[0].test(e.message))?.[1] || 'No se pudo completar. Intenta de nuevo.') : null;
   return {
-    disponible: () => !!sb, uid, correo: () => sesion?.user?.email || '', estado: () => estado, sincronizar, pronto,
+    uid, cuenta, correo: () => sesion?.user?.email || '', estado: () => estado, sincronizar, pronto,
     async iniciar(cb, cualAbierto) {
       aviso = cb; abierto = cualAbierto; if (!sb) return;
       sb.auth.onAuthStateChange((ev, s) => {

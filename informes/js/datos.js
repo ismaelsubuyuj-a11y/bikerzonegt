@@ -15,17 +15,17 @@ window.DATOS = (function () {
   /* g: grupo del menú · prueba: la sección cuenta resultados · total: columna calculada que se suma. */
   const SECCIONES = [
     { id: 'general', g: 'Documento', t: 'Datos generales', tipo: 'general', fija: true },
-    { id: 'resumen', g: 'Documento', t: 'Resumen ejecutivo', tipo: 'texto', ayuda: 'Lo que la autoridad o gerencia debe saber en un minuto: qué se hizo, cómo quedó y qué falta decidir.' },
+    { id: 'resumen', g: 'Documento', t: 'Resumen ejecutivo', tipo: 'texto', ayuda: 'Si lo dejas vacío, se escribe solo con los datos del informe.' },
     { id: 'antecedentes', g: 'Documento', t: 'Antecedentes', tipo: 'texto', ayuda: 'Situación encontrada y motivo del trabajo.' },
-    { id: 'alcance', g: 'Documento', t: 'Objetivo y alcance', tipo: 'texto', ayuda: 'Qué se contrató y qué queda fuera de este trabajo.' },
+    { id: 'alcance', g: 'Documento', t: 'Objetivo y alcance', corto: 'Descripción del trabajo', tipo: 'texto', ayuda: 'Ya hay un texto base; ajústalo a lo que hiciste.' },
     { id: 'metodologia', g: 'Documento', t: 'Metodología', tipo: 'texto', ayuda: 'Cómo se ejecutó y se verificó el trabajo, y con qué instrumentos.' },
     { id: 'normas', g: 'Documento', t: 'Normas de referencia', tipo: 'normas', ayuda: 'Marca solo las que realmente se aplicaron en el trabajo.' },
     { id: 'actividades', g: 'Documento', t: 'Actividades realizadas', tipo: 'tabla', fila: 'actividad', cols: [T('fecha', 'Fecha', 14), T('act', 'Actividad', 50), T('area', 'Área', 20), S('estado', 'Estado', ['Pendiente', 'En proceso', 'Completada'], 16)] },
 
-    { id: 'mapas', g: 'Redes', t: 'Mapas de red y diagramas', tipo: 'mapas', ayuda: 'Genera el mapa desde la tabla de equipos o agrégalos uno por uno. Arrastra para acomodar.' },
     { id: 'puntos', g: 'Redes', t: 'Puntos de red', tipo: 'tabla', fila: 'punto', prueba: 'Puntos de red', generador: true, ayuda: 'El enlace permanente horizontal no debe pasar de 90 m; los que lo superen se señalan en la revisión.', cols: [T('id', 'Punto', 11), T('ubi', 'Ubicación', 25), T('panel', 'Panel / puerto', 16), S('cat', 'Categoría', ['Cat 5e', 'Cat 6', 'Cat 6A', 'Cat 7', 'Cat 8'], 12), N('long', 'Long. (m)', 10), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
     { id: 'fibra', g: 'Redes', t: 'Enlaces de fibra óptica', tipo: 'tabla', fila: 'enlace', prueba: 'Enlaces de fibra', ayuda: 'Al escribir pérdida y límite, el resultado se calcula solo.', cols: [T('id', 'Enlace', 11), T('ori', 'Origen', 17), T('des', 'Destino', 17), S('tipo', 'Fibra', ['OS2', 'OM3', 'OM4', 'OM5', 'G.652D', 'G.657A'], 11), N('long', 'Long. (m)', 11), N('perd', 'Pérdida (dB)', 11), N('lim', 'Límite (dB)', 10), S('res', 'Resultado', RES, 12)] },
     { id: 'equipos', g: 'Redes', t: 'Equipos instalados', tipo: 'tabla', fila: 'equipo', ayuda: 'Con «Nombre» y «Conectado a» (el nombre de otro equipo) el mapa de red se dibuja solo.', cols: [T('n', 'Nombre', 12), T('tipo', 'Equipo', 13), T('mod', 'Marca y modelo', 17), T('serie', 'Serie / MAC', 15), T('ubi', 'Ubicación', 13), T('ip', 'IP de gestión', 14), T('con', 'Conectado a', 11), T('fw', 'Firmware', 9)] },
+    { id: 'mapas', g: 'Redes', t: 'Mapas de red y diagramas', tipo: 'mapas', ayuda: 'Genera el mapa desde la tabla de equipos o agrégalos uno por uno. Arrastra para acomodar.' },
     { id: 'vlans', g: 'Redes', t: 'VLAN y direccionamiento IP', tipo: 'tabla', fila: 'red', cols: [T('vid', 'VLAN', 8), T('nom', 'Nombre', 18), T('red', 'Subred', 20), T('gw', 'Puerta de enlace', 18), T('dhcp', 'Rango DHCP', 20), T('uso', 'Uso', 16)] },
     { id: 'wifi', g: 'Redes', t: 'Redes inalámbricas', tipo: 'tabla', fila: 'red Wi-Fi', ayuda: 'No escribas contraseñas aquí; entrégalas por un medio aparte.', cols: [T('ssid', 'SSID', 24), S('banda', 'Banda', ['2.4 GHz', '5 GHz', '6 GHz', '2.4 / 5 GHz', '2.4 / 5 / 6 GHz'], 18), S('seg', 'Seguridad', ['WPA2-Personal', 'WPA3-Personal', 'WPA2/WPA3', 'WPA2-Enterprise', 'WPA3-Enterprise', 'Abierta con portal'], 22), T('vlan', 'VLAN', 10), T('uso', 'Uso', 26)] },
     { id: 'configs', g: 'Redes', t: 'Configuraciones aplicadas', tipo: 'configs' },
@@ -49,6 +49,14 @@ window.DATOS = (function () {
     { id: 'firmas', g: 'Cierre', t: 'Entrega y firmas', tipo: 'firmas' }
   ];
 
+  /* Columnas secundarias: ocultas hasta que se piden o tienen datos. */
+  const EXTRA = { actividades: ['area'], puntos: ['panel', 'obs'], fibra: ['long'], equipos: ['serie', 'ubi', 'fw'], vlans: ['dhcp'], tableros: ['volt', 'cal'], medelec: ['ins'], inversores: ['serie', 'ent', 'sal'], strings: ['voc', 'isc'], baterias: ['mod'], pruebas: ['her'], materiales: ['marca'], inversion: ['ren'] };
+  SECCIONES.forEach(s => (EXTRA[s.id] || []).forEach(k => { s.cols.find(c => c.k === k).x = true; }));
+
+  /* Paso del editor en que aparece cada sección. */
+  const CIERRE = ['fotos', 'hallazgos', 'conclusiones', 'recomendaciones', 'garantia', 'resumen', 'firmas'];
+  const pasoDe = id => id === 'general' ? 1 : CIERRE.includes(id) ? 3 : 2;
+
   const NORMAS = [
     'ANSI/TIA-568.0 · Cableado genérico para clientes', 'ANSI/TIA-568.1 · Cableado en edificios comerciales',
     'ANSI/TIA-568.2 · Cableado de par trenzado balanceado', 'ANSI/TIA-568.3 · Cableado de fibra óptica',
@@ -59,32 +67,32 @@ window.DATOS = (function () {
     'NFPA 70E · Seguridad eléctrica en el trabajo', 'IEC 62446-1 · Documentación y pruebas de sistemas fotovoltaicos', 'CNEE NTGDR · Generación distribuida renovable (Guatemala)'
   ];
 
-  const comunes = ['resumen', 'antecedentes', 'alcance', 'actividades', 'hallazgos', 'fotos', 'conclusiones', 'recomendaciones', 'firmas'];
+  const comunes = ['resumen', 'alcance', 'fotos', 'conclusiones', 'recomendaciones', 'firmas'];
   const segura = ['Desenergización y bloqueo antes de intervenir', 'Verificación de ausencia de tensión', 'Uso de equipo de protección personal', 'Conexión de puesta a tierra', 'Apriete de terminales y conexiones', 'Rotulación de tableros y circuitos', 'Cubiertas y espacios de trabajo libres'].map(asp => ({ asp, estado: 'Pendiente', obs: '' }));
   const PLANTILLAS = {
-    cableado: { t: 'Cableado estructurado', d: 'Puntos de red, fibra, plano de ubicación y materiales.', titulo: 'Informe de cableado estructurado',
-      sec: [...comunes, 'normas', 'mapas', 'puntos', 'fibra', 'materiales'],
+    cableado: { t: 'Cableado estructurado', icono: 'punto', d: 'Puntos de red, fibra, pruebas y materiales.', titulo: 'Informe de cableado estructurado',
+      sec: [...comunes, 'puntos', 'materiales'],
       alcance: 'Documentar la instalación de cableado estructurado, la ubicación e identificación de cada punto de red y los resultados de las pruebas.\n\nEl alcance comprende:\n- Tendido y terminación de cableado.\n- Identificación de puntos, paneles y puertos.\n- Pruebas de los enlaces instalados.' },
-    redes: { t: 'Infraestructura de red', d: 'Mapa de red, equipos, VLAN, direccionamiento, Wi-Fi y pruebas.', titulo: 'Informe de infraestructura de red',
-      sec: [...comunes, 'mapas', 'equipos', 'vlans', 'wifi', 'pruebas'],
+    redes: { t: 'Redes y configuración', icono: 'switch', d: 'Equipos, mapa de red, VLAN, Wi-Fi y configuraciones.', titulo: 'Informe de infraestructura de red',
+      sec: [...comunes, 'equipos', 'mapas', 'vlans'],
       alcance: 'Documentar la infraestructura de red: equipos activos, segmentación, direccionamiento IP y cobertura inalámbrica.\n\nEl alcance comprende:\n- Inventario de equipos de red.\n- Mapa de red y direccionamiento.\n- Pruebas de conectividad y servicio.' },
-    config: { t: 'Configuración de equipos', d: 'Parámetros aplicados en routers, switches, AP o firewall.', titulo: 'Informe de configuración de equipos',
+    config: { oculta: true, t: 'Configuración de equipos', d: 'Parámetros aplicados en routers, switches, AP o firewall.', titulo: 'Informe de configuración de equipos',
       sec: [...comunes, 'mapas', 'equipos', 'vlans', 'configs', 'pruebas'],
       alcance: 'Documentar la configuración aplicada en los equipos de red y su verificación.\n\nEl alcance comprende:\n- Identificación de los equipos intervenidos.\n- Parámetros y configuraciones aplicadas.\n- Pruebas posteriores al cambio.' },
-    electrico: { t: 'Instalación eléctrica', d: 'Tableros, circuitos, mediciones y verificación de seguridad.', titulo: 'Informe de instalación eléctrica',
-      sec: [...comunes, 'normas', 'tableros', 'medelec', 'seguridad', 'materiales'], seguridad: segura,
+    electrico: { t: 'Instalación eléctrica', icono: 'tablero', d: 'Tableros, circuitos, mediciones y verificación de seguridad.', titulo: 'Informe de instalación eléctrica',
+      sec: [...comunes, 'tableros', 'medelec', 'seguridad'], seguridad: segura,
       alcance: 'Documentar los trabajos realizados en el área eléctrica y los resultados de su verificación.\n\nEl alcance comprende:\n- Identificación de tableros, circuitos y protecciones.\n- Mediciones eléctricas.\n- Verificación de condiciones de seguridad.' },
-    inversores: { t: 'Inversores y energía solar', d: 'Inversores, UPS, paneles, baterías y puesta en marcha.', titulo: 'Informe de instalación de inversores',
-      sec: [...comunes, 'normas', 'mapas', 'inversores', 'strings', 'baterias', 'medelec', 'seguridad', 'materiales'], seguridad: segura,
+    inversores: { t: 'Inversores y energía solar', icono: 'inversor', d: 'Inversores, UPS, paneles, baterías y puesta en marcha.', titulo: 'Informe de instalación de inversores',
+      sec: [...comunes, 'inversores', 'strings', 'baterias'], seguridad: segura,
       alcance: 'Documentar la instalación y puesta en marcha del sistema de inversores y sus componentes.\n\nEl alcance comprende:\n- Identificación de inversores, paneles y baterías.\n- Diagrama general del sistema.\n- Mediciones y pruebas de puesta en marcha.' },
-    inversion: { t: 'Proyecto de inversión', d: 'Justificación, alcance, montos por renglón y total.', titulo: 'Informe de proyecto de inversión',
-      sec: ['resumen', 'antecedentes', 'alcance', 'metodologia', 'actividades', 'inversion', 'conclusiones', 'recomendaciones', 'firmas'],
+    inversion: { t: 'Proyecto de inversión', icono: 'monto', d: 'Alcance, montos por renglón y total en quetzales.', titulo: 'Informe de proyecto de inversión',
+      sec: [...comunes, 'inversion'],
       alcance: 'Presentar el alcance del proyecto y la inversión que requiere, detallada por renglón.' },
-    completo: { t: 'Proyecto completo de red', d: 'Cableado, equipos, configuración y pruebas en un solo documento.', titulo: 'Informe de entrega de proyecto',
+    completo: { oculta: true, t: 'Proyecto completo de red', d: 'Cableado, equipos, configuración y pruebas en un solo documento.', titulo: 'Informe de entrega de proyecto',
       sec: SECCIONES.filter(s => !s.fija && s.g !== 'Electricidad' && s.id !== 'inversion').map(s => s.id),
       alcance: 'Documentar la entrega del proyecto de infraestructura de red: cableado, equipos activos, configuración y pruebas de funcionamiento.' }
   };
 
   const EMPRESA = { nombre: 'Conéctate Soporte y Tecnologías', nit: '', tel: '+502 5646-6948', email: 'soporte@conectategt.online', web: 'conectategt.online', dir: '' };
-  return { CLASIF: ['Uso interno', 'Público', 'Confidencial'], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
+  return { CIERRE, pasoDe, CLASIF: ['Uso interno', 'Público', 'Confidencial'], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
 })();

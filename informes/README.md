@@ -4,10 +4,14 @@ Aplicación web para crear informes de cableado, redes, configuración de equipo
 Dirección al publicarse: `https://conectategt.online/informes/`
 
 ## Uso
-1. En **Mi empresa**, completa NIT y dirección (una sola vez por dispositivo).
-2. Elige el tipo de informe. Cada plantilla activa sus secciones; puedes marcar o quitar otras en el menú.
-3. Llena los datos. Se guardan automáticamente.
-4. Abre **Vista previa**, resuelve los pendientes, marca el informe como final y pulsa **Guardar PDF**.
+Sin iniciar sesión solo se ve la presentación. Con cuenta:
+1. Elige el tipo de informe.
+2. **Datos:** cliente, trabajo, lugar y fechas. Dependencia, NOG y lo demás están en «Más opciones».
+3. **Trabajo:** abre cada apartado y llena lo que necesites; «Agregar otro apartado» muestra el resto.
+4. **Cierre:** fotos, conclusiones y firmas. El resumen se escribe solo si se deja vacío.
+5. **Entregar:** revisa los avisos y descarga el PDF.
+
+Los datos de la empresa y los respaldos están en **Mi cuenta**.
 
 ## Mapas de red
 - En **Equipos instalados**, escribe el nombre de cada equipo y a cuál está conectado; luego, en **Mapas de red**, pulsa **Generar desde equipos**.
@@ -16,8 +20,8 @@ Dirección al publicarse: `https://conectategt.online/informes/`
 - Los diagramas de energía son esquemas generales: no sustituyen un diagrama unifilar ni un plano firmado.
 
 ## Dónde quedan los datos
-- **Sin cuenta:** solo en el navegador del dispositivo (IndexedDB).
-- **Con cuenta** (la misma de SICAP): se guardan en el dispositivo y se sincronizan con Supabase. Funciona sin internet y sube los cambios al recuperar la conexión.
+- El inicio de sesión es obligatorio (la misma cuenta de SICAP).
+- Se guardan en el dispositivo y se sincronizan con Supabase. Si se va la señal, se puede seguir y los cambios suben al volver la conexión.
 - Cada usuario ve solo sus informes. Fotos, planos y firmas van a un almacenamiento privado.
 - Si dos dispositivos editan el mismo informe, se conservan ambas versiones; una queda marcada como «(copia)».
 - Al cerrar sesión se quitan del dispositivo los informes de la cuenta.
@@ -35,7 +39,7 @@ El plan gratuito pausa los proyectos sin uso; si la aplicación deja de sincroni
 - `js/datos.js`: secciones, columnas, normas y plantillas. Es el archivo que se edita para personalizar.
 - `js/informe.js`: arma el documento, la revisión previa y la numeración de páginas.
 - `js/mapa.js`: íconos, orden automático y dibujo de los mapas.
-- `js/app.js`: pantallas y edición.
+- `js/app.js`: pantallas y edición. `js/portada.js`: presentación pública.
 - `js/almacen.js`: guardado local.
 - `js/nube.js`: cuenta y sincronización. `config.js`: URL y clave publicable. `supabase.sql`: tablas y permisos.
 - `css/informe.css`: diseño del PDF. `css/app.css`: diseño de la aplicación.

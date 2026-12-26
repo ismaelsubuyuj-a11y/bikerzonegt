@@ -40,7 +40,7 @@ window.INFORME = (function () {
   const tablaCifras = r => { const c = cifrasDe(r); return c.length ? `<h3>Resultados de las pruebas</h3><table class="res"><thead><tr><th>Concepto</th><th class="n">Total</th><th class="n">Pasan</th><th class="n">Fallan</th><th class="n">Sin resultado</th></tr></thead><tbody>${c.map(([t, n]) => `<tr><td>${t}</td><td class="n">${n.total}</td><td class="n">${n.Pasa}</td><td class="n">${n.Falla}</td><td class="n">${n.Pendiente}</td></tr>`).join('')}</tbody></table>` : ''; };
 
   function vacia(r, s) {
-    if (s.tipo === 'texto') return !String(r[s.id] || '').trim();
+    if (s.tipo === 'texto') return s.id !== 'resumen' && !String(r[s.id] || '').trim();
     if (s.tipo === 'tabla') return !filas(r, s.id).length;
     if (s.tipo === 'mapas') return !mapasUtiles(r).length;
     if (s.tipo === 'configs') return !r.configs.some(c => c.texto.trim());
@@ -49,7 +49,7 @@ window.INFORME = (function () {
   }
 
   const CUERPO = {
-    texto: (r, s) => texto(r[s.id]) + (s.id === 'resumen' ? tablaCifras(r) : ''),
+    texto: (r, s) => texto(s.id === 'resumen' && !r.resumen.trim() ? redactar(r) : r[s.id]) + (s.id === 'resumen' ? tablaCifras(r) : ''),
     mapas: (r, s, em, tit) => mapasUtiles(r).map((m, i) => `<div class="mapa${m.ancha ? ' ancha' : ''}">${i ? '' : tit}<h3>${esc(m.t || 'Mapa ' + (i + 1))}</h3>${m.nota.trim() ? `<p>${esc(m.nota)}</p>` : ''}${MAPA.svg(m)}${MAPA.leyenda(m)}</div>`).join(''),
     normas: r => '<ul>' + r.normas.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>',
     tabla(r, s) {
@@ -110,7 +110,6 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
     if (!r.cliente.empresa.trim()) a.push(['general', 'Falta el nombre del cliente.']);
     if (!r.tecnico.trim()) a.push(['general', 'Falta el técnico responsable.']);
     if (r.inicio && r.fin && r.fin < r.inicio) a.push(['general', 'La fecha final es anterior a la de inicio.']);
-    DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s)).forEach(s => a.push([s.id, `«${s.t}» está vacía y no saldrá en el informe.`]));
     PROBADAS.filter(p => on(p[0])).forEach(([id, t]) => {
       const c = contar(r, id);
       if (c.Pendiente) a.push([id, `${t}: ${c.Pendiente} sin resultado.`]);
@@ -131,6 +130,8 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
       if (u) a.push(['mapas', `«${t}»: ${u} equipo(s) sin conexión.`]);
     });
     if (on('fotos')) { const n = r.fotos.filter(f => !f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
+    const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s));
+    if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => s.corto || s.t).join(', ')}.`]);
     return a;
   }
 
@@ -144,5 +145,5 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
     if (r.sec.includes('hallazgos') && h.length) o.push(`- Hallazgos: ${h.length}, de los cuales ${h.filter(x => x.sev === 'Crítico' || x.sev === 'Alto').length} son de prioridad crítica o alta.`);
     return o.join('\n');
   }
-  return { dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
+  return { vacia, filas, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
 })();
