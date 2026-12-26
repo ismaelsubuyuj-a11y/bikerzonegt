@@ -51,11 +51,13 @@
     return r;
   }
   const estadoG = t => { const e = $('#guardado'); if (e) e.textContent = t; };
+  const ULT = 'inf-ultimo';
+  const textoGuardado = () => ALMACEN.uid ? NUBE.uid() === ALMACEN.uid ? NUBE.estado().t || 'Guardado' : 'Guardado aquí. Inicia sesión para sincronizar' : 'Guardado en este dispositivo';
   function cambio() { if (!R) return; R.mod = Date.now(); estadoG('Guardando…'); clearTimeout(reloj); reloj = setTimeout(guardar, 500); }
   async function guardar() {
     clearTimeout(reloj); reloj = null;
     if (!R) return true;
-    try { await ALMACEN.guardar(R); estadoG('Guardado en este dispositivo'); return true; }
+    try { await ALMACEN.guardar(R); estadoG(textoGuardado()); NUBE.pronto(); return true; }
     catch (e) { console.error(e); estadoG('Sin guardar'); aviso('No se pudo guardar. Puede faltar espacio en el dispositivo: descarga una copia ahora.', true); return false; }
   }
   const asegurar = () => reloj ? guardar() : Promise.resolve(true);
@@ -70,23 +72,55 @@
   /* ---------- Pantallas ---------- */
   const logo = () => `<button class="marca" data-a="inicio" aria-label="Ir a la lista de informes"><img src="${window.LOGO}" alt="Conéctate"><b>Informes técnicos</b></button>`;
   async function pintarLista() {
-    modo = 'lista'; R = null; document.title = 'Informes técnicos · Conéctate';
+    modo = 'lista'; R = null; adoptar(); const enCuenta = ALMACEN.uid, activa = enCuenta && NUBE.uid() === enCuenta;
+    let sueltos = 0; if (activa) try { sueltos = (await ALMACEN.de(null).lista()).length; } catch (e) { console.warn(e); } document.title = 'Informes técnicos · Conéctate';
     try { listado = (await ALMACEN.lista()).map(normalizar).filter(Boolean).sort((a, b) => b.mod - a.mod); }
     catch (e) { console.error(e); listado = []; aviso('Este navegador no permite guardar datos. Prueba fuera del modo privado.', true); }
-    barra.innerHTML = logo() + '<div class="acc"><button class="btn" data-a="empresa">Mi empresa</button></div>';
+    barra.innerHTML = logo() + '<div class="acc"><button class="btn" data-a="empresa">Mi empresa</button>' + (NUBE.disponible() ? `<button class="btn ${activa ? '' : 'pri'}" data-a="cuenta">${activa ? 'Mi cuenta' : 'Iniciar sesión'}</button>` : '') + '</div>';
     vista.innerHTML = `<div class="cont">
       <h1>Nuevo informe</h1><p class="nota">Elige el tipo de trabajo. Podrás agregar o quitar secciones después.</p>
       <div class="plant">${Object.entries(PLANTILLAS).map(([k, p]) => `<button data-a="nuevo" data-v="${k}"><b>${p.t}</b><span>${p.d}</span></button>`).join('')}</div>
       <div class="fila-t"><h2>Mis informes</h2><div class="acc"><label class="btn">Importar copia<input type="file" id="imp" accept=".json,application/json" class="oculto"></label>${listado.length ? '<button class="btn" data-a="copiaTodo">Copia de todos</button>' : ''}</div></div>
+      ${sueltos ? `<div class="caja aviso-off">Hay ${sueltos} informe(s) guardados solo en este dispositivo. <button class="btn s" data-a="mover">Pasar a mi cuenta</button></div>` : ''}${enCuenta && !activa ? '<div class="caja aviso-off">Tu sesión se cerró. Puedes seguir trabajando; inicia sesión para sincronizar.</div>' : ''}
       ${listado.length > 5 ? '<input id="buscar" type="search" placeholder="Buscar por cliente, número o título" aria-label="Buscar informe">' : ''}
       <div id="items"></div>
-      <p class="nota">Los informes se guardan solo en este navegador. Descarga copias con regularidad: si borras los datos del navegador, se pierden.</p></div>`;
+      <p class="nota">${activa ? `Cuenta: ${esc(NUBE.correo())}. <span id="estado-nube">${esc(NUBE.estado().t)}</span>` : enCuenta ? 'Los cambios quedan en este dispositivo hasta que inicies sesión.' : 'Los informes se guardan solo en este navegador. Inicia sesión para respaldarlos y abrirlos en otros dispositivos.'}</p></div>`;
     items('');
   }
   function items(q) {
     q = q.toLowerCase();
     const l = listado.filter(r => [r.numero, r.titulo, r.proyecto, r.cliente.empresa].join(' ').toLowerCase().includes(q));
     $('#items').innerHTML = l.length ? l.map(r => `<div class="item"><button class="abrir" data-a="abrir" data-v="${esc(r.id)}"><b>${esc(r.cliente.empresa || 'Sin cliente')}</b><span>${esc(r.numero)} · ${esc(r.proyecto || r.titulo)}</span></button><span class="est ${r.estado === 'Final' ? 'fin' : ''}">${esc(r.estado)}</span><small>${esc(INFORME.fecha(r.fecha))}</small><div class="acc"><button class="btn s" data-a="duplicar" data-v="${esc(r.id)}">Usar como base</button><button class="btn s" data-a="copia" data-v="${esc(r.id)}">Copia</button><button class="btn s rojo" data-a="borrar" data-v="${esc(r.id)}">Eliminar</button></div></div>`).join('') : `<p class="vacio">${listado.length ? 'Ningún informe coincide con la búsqueda.' : 'Aún no hay informes. Elige un tipo arriba para empezar.'}</p>`;
+  }
+
+  /* ---------- Cuenta ---------- */
+  /* Tras una sesión vencida o sin internet se sigue con la base del último usuario. */
+  function adoptar() {
+    const u = NUBE.uid(); if (u) localStorage.setItem(ULT, u);
+    ALMACEN.usar(u || localStorage.getItem(ULT));
+  }
+  function pintarCuenta(e, error) {
+    modo = 'cuenta'; barra.innerHTML = logo();
+    const u = NUBE.uid();
+    vista.innerHTML = `<div class="cont angosto">` + (e === 'clave' ? `<h1>Nueva contraseña</h1><form class="caja uno" data-form="clave"><label>Contraseña nueva<input type="password" name="p" minlength="8" autocomplete="new-password" required></label><button class="btn pri">Guardar contraseña</button></form>`
+      : u ? `<h1>Mi cuenta</h1><div class="caja"><p>${esc(NUBE.correo())}</p><p class="nota" id="estado-nube">${esc(NUBE.estado().t)}</p><div class="acc"><button class="btn pri" data-a="sincronizar">Sincronizar ahora</button><button class="btn" data-a="salir">Cerrar sesión</button></div></div><p class="nota">Al cerrar sesión, los informes de tu cuenta se quitan de este dispositivo. Siguen guardados en la nube.</p>`
+      : `<h1>Iniciar sesión</h1><p class="nota">Usa la misma cuenta de SICAP.</p><form class="caja uno" data-form="entrar"><label>Correo<input type="email" name="e" autocomplete="username" autocapitalize="none" required></label><label>Contraseña<input type="password" name="p" autocomplete="current-password" required></label><p class="error" role="alert">${esc(error || '')}</p><button class="btn pri">Entrar</button><button type="button" class="btn" data-a="google">Continuar con Google</button><button type="button" class="enlace" data-a="recuperar">Olvidé mi contraseña</button></form><p class="nota">También puedes usar la aplicación sin cuenta; los informes quedan solo en este dispositivo.</p>`) + '</div>';
+  }
+  document.addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('.btn.pri'), d = Object.fromEntries(new FormData(f)); b.disabled = true;
+    let x; try { x = f.dataset.form === 'clave' ? await NUBE.cambiarClave(d.p) : await NUBE.entrar(d.e.trim(), d.p); } catch (y) { console.error(y); x = 'No hay conexión con el servidor.'; }
+    b.disabled = false;
+    if (x) { const q = f.querySelector('.error'); if (q) q.textContent = x; else aviso(x, true); return; }
+    if (f.dataset.form === 'clave') aviso('Contraseña actualizada');
+    await pintarLista(); NUBE.sincronizar();
+  });
+  async function deNube(que, d) {
+    if (que === 'estado') { const e = $('#estado-nube'); if (e) e.textContent = NUBE.estado().t; if (R && !reloj) estadoG(textoGuardado()); }
+    if (que === 'conflicto' && R && R.id === d.id) { R.id = d.nuevo; R.numero += ' (copia)'; const i = $('[data-k="numero"]'); if (i) i.value = R.numero; cambio(); }
+    if (que === 'conflicto') aviso('Un informe también se modificó en otro dispositivo. Se conservaron las dos versiones.', true);
+    if (que === 'datos' && modo === 'lista' && document.activeElement?.id !== 'buscar') pintarLista();
+    if (que === 'clave') { await asegurar(); R = null; pintarCuenta('clave'); }
+    if (que === 'sesion') { if (R) estadoG(textoGuardado()); else if (modo === 'lista') { await pintarLista(); NUBE.sincronizar(); } }
   }
 
   function pintarEmpresa() {
@@ -98,7 +132,7 @@
 
   function barraEditor() {
     const v = modo === 'ver';
-    barra.innerHTML = logo() + `<div class="modo"><button data-a="editar" aria-pressed="${!v}">Editar</button><button data-a="ver" aria-pressed="${v}">Vista previa</button></div><div class="acc"><span id="guardado">Guardado en este dispositivo</span>${v ? '<button class="btn pri" data-a="pdf"><span class="largo">Guardar&nbsp;</span>PDF</button>' : ''}</div>`;
+    barra.innerHTML = logo() + `<div class="modo"><button data-a="editar" aria-pressed="${!v}">Editar</button><button data-a="ver" aria-pressed="${v}">Vista previa</button></div><div class="acc"><span id="guardado">${esc(textoGuardado())}</span>${v ? '<button class="btn pri" data-a="pdf"><span class="largo">Guardar&nbsp;</span>PDF</button>' : ''}</div>`;
   }
   function pintarEditor() {
     modo = 'editar'; barraEditor();
@@ -257,9 +291,23 @@
   const filaNueva = s => Object.fromEntries(s.cols.filter(c => !c.calc).map(c => [c.k, c.op ? c.op[0] : '']));
   const poner = (ruta, v) => { const p = ruta.split('.'), u = p.pop(); p.reduce((o, k) => o[k], R)[u] = v; cambio(); };
   const A = {
-    async inicio() { if (await asegurar()) pintarLista(); },
+    async inicio() { if (await asegurar()) { await pintarLista(); NUBE.sincronizar(); } },
+    cuenta: () => pintarCuenta(),
+    async google() { const x = await NUBE.google(); if (x) aviso(x, true); },
+    async recuperar() { const c = $('[name=e]').value.trim(); if (!c) return aviso('Escribe primero tu correo.', true); const x = await NUBE.recuperar(c); aviso(x || 'Si el correo tiene cuenta, recibirás un enlace.', !!x); },
+    async sincronizar() { await NUBE.sincronizar(); },
+    async salir() {
+      await NUBE.sincronizar(); const n = await NUBE.pendientes(), u = ALMACEN.uid;
+      if (n && !confirm(`Hay ${n} cambio(s) sin subir. Si cierras sesión ahora, se perderán. ¿Cerrar de todos modos?`)) return;
+      await NUBE.salir(); if (u) await ALMACEN.vaciar(u); localStorage.removeItem(ULT); await pintarLista();
+    },
+    async mover() {
+      const D = ALMACEN.de(null), ya = new Set((await ALMACEN.lista()).map(r => r.id)); let n = 0;
+      for (const x of await D.lista()) { const viejo = x.id, r = normalizar(x); if (r) { if (ya.has(r.id)) r.id = uid(); await ALMACEN.guardar(r); n++; await D.borrar(viejo); } }
+      await pintarLista(); aviso(n + ' informe(s) pasados a tu cuenta'); NUBE.sincronizar();
+    },
     empresa: pintarEmpresa,
-    guardarEmpresa() { const e = {}; document.querySelectorAll('[data-e]').forEach(i => e[i.dataset.e] = i.value.trim()); ALMACEN.guardarEmpresa(e); aviso('Datos de la empresa guardados'); pintarLista(); },
+    guardarEmpresa() { const e = {}; document.querySelectorAll('[data-e]').forEach(i => e[i.dataset.e] = i.value.trim()); ALMACEN.guardarEmpresa(e); NUBE.empresaCambio(); aviso('Datos de la empresa guardados'); pintarLista(); },
     async nuevo(k) { const p = PLANTILLAS[k], r = base(); Object.assign(r, { tipo: k, titulo: p.titulo, sec: [...p.sec], alcance: p.alcance, seguridad: (p.seguridad || []).map(f => ({ ...f })), numero: await siguiente() }); R = r; sec = 'general'; await guardar(); pintarEditor(); scrollTo(0, 0); },
     async abrir(id) { R = normalizar(await ALMACEN.leer(id)); sec = 'general'; pintarEditor(); scrollTo(0, 0); },
     async duplicar(id) {
@@ -270,7 +318,7 @@
       SECCIONES.filter(s => s.prueba).map(s => s.id).forEach(t => r[t].forEach(f => { f.res = 'Pendiente'; ['long', 'perd', 'obt', 'obs', 'med', 'voc', 'isc'].forEach(k => { if (k in f) f[k] = ''; }); }));
       R = r; sec = 'general'; await guardar(); pintarEditor(); aviso('Copia creada sin fotos, firmas ni mediciones');
     },
-    async borrar(id) { const r = listado.find(x => x.id === id); if (confirm(`¿Eliminar ${r.numero} de ${r.cliente.empresa || 'sin cliente'}? No se puede deshacer.`)) { await ALMACEN.borrar(id); pintarLista(); } },
+    async borrar(id) { const r = listado.find(x => x.id === id); if (confirm(`¿Eliminar ${r.numero} de ${r.cliente.empresa || 'sin cliente'}? No se puede deshacer.`)) { await ALMACEN.borrar(id); pintarLista(); NUBE.pronto(); } },
     copia(id) { const r = listado.find(x => x.id === id); bajar(archivo(r) + '.json', { informes: [r] }); },
     copiaTodo() { bajar('informes-' + hoy() + '.json', { informes: listado }); },
     sec(id) { sec = id; mi = 0; ms = null; uniendo = false; pintarEditor(); scrollTo(0, 0); },
@@ -342,7 +390,7 @@
         const ya = new Set(listado.map(r => r.id)), rep = l.filter(r => ya.has(r.id)).length;
         if (rep && !confirm(`${rep} informe(s) ya existen aquí y se reemplazarán por los de la copia. ¿Continuar?`)) { t.value = ''; return; }
         for (const r of l) await ALMACEN.guardar(r);
-        await pintarLista(); aviso(l.length + ' informe(s) importados');
+        await pintarLista(); NUBE.pronto(); aviso(l.length + ' informe(s) importados');
       } catch (x) { console.error(x); t.value = ''; aviso('Ese archivo no es una copia válida de informes.', true); }
     }
   });
@@ -365,5 +413,9 @@
     cambio(); pintarSec();
   });
   navigator.storage?.persist?.();
-  pintarLista();
+  (async () => {
+    await NUBE.iniciar(deNube, () => R?.id || null);
+    if (modo === 'lista') await pintarLista();
+    NUBE.sincronizar();
+  })();
 })();

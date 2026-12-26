@@ -1,0 +1,163 @@
+/* Cuenta y sincronización con Supabase. El dispositivo manda: se guarda aquí
+   primero y se sube después. Si dos equipos editaron lo mismo, se conservan ambos. */
+window.NUBE = (function () {
+  const C = window.CC || {}, BUCKET = 'informes';
+  let sb = null, sesion = null, aviso = () => {}, abierto = () => null, corriendo = null, otra = false, tiempo;
+  let estado = { t: '', mal: false };
+  try { if (C.url && C.key && window.supabase) sb = window.supabase.createClient(C.url, C.key); } catch (e) { console.error(e); }
+  const poner = (t, mal) => { estado = { t, mal: !!mal }; aviso('estado'); };
+  const uid = () => sesion?.user?.id || null;
+  const listo = () => sb && uid() && ALMACEN.uid === uid();
+
+  /* ---- Imágenes: en la nube se guardan aparte y el informe lleva solo la referencia ---- */
+  const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  function* imagenes(r) {
+    for (const f of r.fotos || []) yield [f, 'src'];
+    for (const m of r.mapas || []) if (m.fondo) yield [m.fondo, 'src'];
+    for (const k in r.firmas || {}) if (r.firmas[k].img) yield [r.firmas[k], 'img'];
+  }
+  async function partes(u) {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,(.*)$/.exec(u); if (!m) throw new Error('imagen no válida');
+    const b = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
+    return { nombre: h + '.' + EXT[m[1]], blob: new Blob([b], { type: m[1] }), tipo: m[1] };
+  }
+  const aDataUrl = b => new Promise((ok, mal) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => mal(f.error); f.readAsDataURL(b); });
+  async function separar(r, yaSubidas) {
+    const x = structuredClone(r), subidas = new Set(yaSubidas || []);
+    for (const [o, k] of imagenes(x)) {
+      const p = await partes(o[k]);
+      if (!subidas.has(p.nombre)) {
+        const { error } = await sb.storage.from(BUCKET).upload(`${uid()}/${r.id}/${p.nombre}`, p.blob, { contentType: p.tipo, upsert: false });
+        if (error && !(String(error.statusCode) === '409' || /exists/i.test(error.message))) throw error;
+        subidas.add(p.nombre);
+      }
+      o[k] = 'nube:' + p.nombre;
+    }
+    return { datos: x, subidas: [...subidas] };
+  }
+  async function reunir(id, x) {
+    const subidas = new Set();
+    for (const [o, k] of imagenes(x)) {
+      const n = /^nube:([a-f0-9]{64}\.(jpg|png|webp))$/.exec(o[k])?.[1]; if (!n) continue;
+      const { data, error } = await sb.storage.from(BUCKET).download(`${uid()}/${id}/${n}`); if (error) throw error;
+      const tipo = Object.keys(EXT).find(t => EXT[t] === n.split('.')[1]);
+      o[k] = await aDataUrl(new Blob([data], { type: tipo })); subidas.add(n);
+    }
+    return { informe: { ...x, id }, subidas: [...subidas] };
+  }
+
+  /* ---- Sincronización ---- */
+  const datosDe = async q => { const { data, error } = await q; if (error) throw error; return data; };
+  async function bajar(A, id) {
+    const f = await datosDe(sb.from('informes').select('datos,rev,eliminado').eq('id', id).single());
+    const n = f.eliminado ? null : await reunir(id, f.datos);
+    if (abierto() === id) return;
+    await A.ajustar(id, (x, m) => {
+      if (m?.sucio) return;
+      return n ? { informe: n.informe, meta: { id, base: f.rev, sucio: false, borrado: false, subidas: n.subidas } } : { informe: null, meta: null };
+    });
+  }
+  /* Otro equipo cambió el mismo informe: lo de aquí pasa a ser una copia aparte. */
+  async function bifurcar(A, id) {
+    const nuevo = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), marca = r => ({ ...r, id: nuevo, numero: r.numero + ' (copia)' });
+    aviso('conflicto', { id, nuevo });
+    const x = await A.leer(id);
+    if (x) await A.guardar(marca(x));
+    await A.ajustar(id, () => ({ informe: null, meta: null }));
+    if (x) await subir(A, (await A.metas()).find(m => m.id === nuevo));
+  }
+  async function subir(A, m) {
+    const id = m.id;
+    if (m.borrado) {
+      if (m.base === null) { const f = await datosDe(sb.from('informes').select('rev').eq('id', id)); if (!f.length) return A.ajustar(id, () => ({ meta: null })); m.base = f[0].rev; }
+      const f = await datosDe(sb.from('informes').update({ eliminado: true, datos: {}, numero: '', cliente: '' }).eq('id', id).eq('rev', m.base).select('rev'));
+      if (f.length) {
+        const c = `${uid()}/${id}`;
+        for (;;) { const l = await datosDe(sb.storage.from(BUCKET).list(c, { limit: 100 })); if (!l.length) break; const q = await datosDe(sb.storage.from(BUCKET).remove(l.map(o => `${c}/${o.name}`))); if (!q.length) break; }
+      }
+      /* Si cambió en otro equipo no se elimina: vuelve a bajar en la próxima vuelta. */
+      return A.ajustar(id, () => ({ meta: null }));
+    }
+    const r = await A.leer(id); if (!r) return A.ajustar(id, () => ({ meta: null }));
+    const { datos, subidas } = await separar(r, m.subidas);
+    await A.ajustar(id, (x, y) => y && { meta: { ...y, env: r.mod, subidas } });
+    const fila = { numero: r.numero, cliente: r.cliente.empresa, estado: r.estado, datos };
+    let rev = null;
+    if (m.base === null) {
+      const { data, error } = await sb.from('informes').insert({ id, ...fila }).select('rev').single();
+      if (error && error.code !== '23505') throw error;
+      if (!error) rev = data.rev;
+    } else rev = (await datosDe(sb.from('informes').update(fila).eq('id', id).eq('rev', m.base).select('rev')))[0]?.rev ?? null;
+    if (rev === null) {
+      /* ¿Es nuestro propio envío anterior, cuya respuesta se perdió? */
+      const f = (await datosDe(sb.from('informes').select('rev,eliminado,mod:datos->mod').eq('id', id)))[0];
+      if (!f || f.eliminado || !m.env || +f.mod !== m.env) return bifurcar(A, id);
+      if (m.env !== r.mod) { await A.ajustar(id, (x, y) => y && { meta: { ...y, base: f.rev } }); return subir(A, { ...m, base: f.rev, subidas }); }
+      rev = f.rev;
+    }
+    await A.ajustar(id, (x, y) => y && { meta: { ...y, base: rev, env: r.mod, subidas, sucio: y.borrado || !x || x.mod !== r.mod } });
+  }
+  async function ajustes() {
+    const k = 'inf-emp-sucia-' + uid();
+    if (localStorage.getItem(k)) { await datosDe(sb.from('informes_ajustes').upsert({ user_id: uid(), empresa: ALMACEN.empresa(), updated_at: new Date().toISOString() }).select('user_id')); localStorage.removeItem(k); }
+    else { const f = await datosDe(sb.from('informes_ajustes').select('empresa')); if (f[0]) ALMACEN.guardarEmpresa(f[0].empresa); }
+  }
+  async function vuelta() {
+    const A = ALMACEN.de(uid()); let fallo = null;
+    const intentar = async f => { try { await f(); } catch (e) { fallo = fallo || e; console.warn('sincronización', e); } };
+    await intentar(ajustes);
+    for (const m of await A.metas()) if (m.sucio && !fallo?.red) await intentar(() => subir(A, m));
+    await intentar(async () => {
+      const rem = []; for (let i = 0; ; i += 500) { const p = await datosDe(sb.from('informes').select('id,rev,eliminado').order('id').range(i, i + 499)); rem.push(...p); if (p.length < 500) break; }
+      const loc = new Map((await A.metas()).map(m => [m.id, m]));
+      for (const f of rem) { const m = loc.get(f.id); if (m ? !m.sucio && m.base !== f.rev : !f.eliminado) await intentar(() => bajar(A, f.id)); }
+    });
+    return fallo;
+  }
+  function mensaje(e) {
+    if (!navigator.onLine || /fetch|network/i.test(e.message || '')) return 'Sin conexión. Guardado en este dispositivo';
+    if (['42P01', 'PGRST205', 'PGRST202'].includes(e.code) || /bucket not found/i.test(e.message || '')) return 'Falta preparar la base de datos (supabase.sql)';
+    if (e.code === 'PGRST301' || /jwt/i.test(e.message || '')) return 'Inicia sesión de nuevo para sincronizar';
+    return 'No se pudo sincronizar. Se intentará de nuevo';
+  }
+  async function sincronizar() {
+    clearTimeout(tiempo);
+    if (!listo()) return;
+    if (corriendo) { otra = true; return corriendo; }
+    corriendo = (async () => {
+      do {
+        otra = false; poner('Sincronizando…');
+        const f = navigator.locks ? await navigator.locks.request('informes-sync', vuelta) : await vuelta();
+        if (f) { poner(mensaje(f), true); tiempo = setTimeout(sincronizar, 60000); } else poner('Sincronizado');
+      } while (otra && listo());
+    })().catch(e => { console.error(e); poner(mensaje(e), true); }).finally(() => { corriendo = null; aviso('datos'); });
+    return corriendo;
+  }
+  const pronto = () => { if (!listo()) return; clearTimeout(tiempo); tiempo = setTimeout(sincronizar, 3000); };
+  addEventListener('online', sincronizar);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pronto(); });
+
+  const dir = () => location.origin + location.pathname;
+  const ERR = [[/invalid login/i, 'Correo o contraseña incorrectos.'], [/not confirmed/i, 'Confirma tu correo antes de entrar.'], [/rate limit|too many/i, 'Demasiados intentos. Espera unos minutos.'], [/fetch|network/i, 'No hay conexión con el servidor.'], [/password/i, 'La contraseña no cumple los requisitos o es igual a la anterior.']];
+  const err = e => e ? (ERR.find(x => x[0].test(e.message))?.[1] || 'No se pudo completar. Intenta de nuevo.') : null;
+  return {
+    disponible: () => !!sb, uid, correo: () => sesion?.user?.email || '', estado: () => estado, sincronizar, pronto,
+    async iniciar(cb, cualAbierto) {
+      aviso = cb; abierto = cualAbierto; if (!sb) return;
+      sb.auth.onAuthStateChange((ev, s) => {
+        const antes = uid(); sesion = s;
+        /* Fuera del aviso de Supabase: llamar a su API aquí dentro lo bloquea. */
+        setTimeout(() => { if (ev === 'PASSWORD_RECOVERY') aviso('clave'); else if (antes !== uid()) aviso('sesion'); });
+      });
+      try { sesion = (await sb.auth.getSession()).data.session; } catch (e) { console.warn(e); }
+    },
+    entrar: async (email, password) => { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (!error) sesion = data.session; return err(error); },
+    google: async () => err((await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: dir() } })).error),
+    recuperar: async e => err((await sb.auth.resetPasswordForEmail(e, { redirectTo: dir() })).error),
+    cambiarClave: async p => err((await sb.auth.updateUser({ password: p })).error),
+    pendientes: async () => ALMACEN.uid ? (await ALMACEN.de(ALMACEN.uid).metas()).filter(m => m.sucio).length : 0,
+    async salir() { clearTimeout(tiempo); if (corriendo) await corriendo; try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { console.warn(e); } sesion = null; },
+    empresaCambio() { if (uid()) localStorage.setItem('inf-emp-sucia-' + uid(), '1'); pronto(); }
+  };
+})();
