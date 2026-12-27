@@ -14,8 +14,10 @@ Sin iniciar sesión solo se ve la presentación. Con cuenta:
 Los datos de la empresa y los respaldos están en **Mi cuenta**.
 
 ## Mapas de red
-- En **Equipos instalados**, escribe el nombre de cada equipo y a cuál está conectado; luego, en **Mapas de red**, pulsa **Generar desde equipos**.
-- Si «Conectado a» está vacío, la aplicación sugiere una conexión según el tipo de equipo. Hay que revisarla y confirmarla.
+- El mapa se dibuja solo al llenar **Equipos instalados**, **Cámaras de seguridad**, inversores, paneles o baterías. «Agregar equipo» abre la librería de íconos con buscador.
+- «Conectado a» define la conexión. Si está vacío, la aplicación sugiere una según el tipo de equipo; hay que revisarla y confirmarla.
+- Con más de 8 cámaras en un mismo grabador, se dibujan como un grupo.
+- Si mueves un equipo a mano, se respeta tu acomodo; **Ordenar** vuelve al automático.
 - **Poner plano de fondo** permite ubicar puntos o equipos sobre un plano en imagen.
 - Los diagramas de energía son esquemas generales: no sustituyen un diagrama unifilar ni un plano firmado.
 
@@ -40,7 +42,7 @@ Al publicar cambios en `js/` o `css/`, aumenta el número `?v=` en `index.html` 
 
 - `js/datos.js`: secciones, columnas, normas y plantillas. Es el archivo que se edita para personalizar.
 - `js/informe.js`: arma el documento, la revisión previa y la numeración de páginas.
-- `js/mapa.js`: íconos, orden automático y dibujo de los mapas.
+- `js/mapa.js`: orden automático, sincronización con las tablas y dibujo de los mapas. `js/iconos.js`: librería de íconos (Tabler Icons, licencia MIT).
 - `js/app.js`: pantallas y edición. `js/portada.js`: presentación pública.
 - `js/almacen.js`: guardado local.
 - `js/nube.js`: cuenta y sincronización. `config.js`: URL y clave publicable. `supabase.sql`: tablas y permisos.

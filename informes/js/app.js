@@ -17,7 +17,7 @@
     return pre + String(m + 1).padStart(3, '0');
   }
   const base = () => {
-    const r = { v: 1, id: uid(), tipo: 'completo', numero: '', titulo: '', proyecto: '', estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', sitio: '', tecnico: '', orden: '', nog: '', version: '1.0', clasif: CLASIF[0], reviso: '', aprobo: '', iva: IVA[0], mapas: [], cliente: { empresa: '', dep: '', contacto: '', cargo: '', tel: '', email: '', dir: '' }, sec: [], normas: [], configs: [], hallazgos: [], fotos: [], ocultarClaves: true, fechaEntrega: '', obsEntrega: '', firmas: { tecnico: { nombre: '', cargo: '', img: '' }, cliente: { nombre: '', cargo: '', img: '' }, visto: { nombre: '', cargo: '', img: '' } }, mod: Date.now() };
+    const r = { v: 1, id: uid(), tipo: 'completo', numero: '', titulo: '', proyecto: '', estado: 'Borrador', fecha: hoy(), inicio: '', fin: '', sitio: '', tecnico: '', orden: '', nog: '', version: '1.0', clasif: CLASIF[0], reviso: '', aprobo: '', iva: IVA[0], autoMapa: true, mapas: [], cliente: { empresa: '', dep: '', contacto: '', cargo: '', tel: '', email: '', dir: '' }, sec: [], normas: [], configs: [], hallazgos: [], fotos: [], ocultarClaves: true, fechaEntrega: '', obsEntrega: '', firmas: { tecnico: { nombre: '', cargo: '', img: '' }, cliente: { nombre: '', cargo: '', img: '' }, visto: { nombre: '', cargo: '', img: '' } }, mod: Date.now() };
     SECCIONES.forEach(s => { if (s.tipo === 'texto') r[s.id] = ''; if (s.tipo === 'tabla') r[s.id] = []; });
     return r;
   };
@@ -33,7 +33,7 @@
     Object.keys(r.cliente).forEach(k => r.cliente[k] = s(x.cliente?.[k]));
     r.sec = SECCIONES.filter(d => !d.fija && x.sec.includes(d.id)).map(d => d.id);
     const arr = v => Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : [];
-    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.filter(c => !c.calc).map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]).concat(/^[a-z0-9]+$/.test(s(f._k)) ? [['_k', f._k]] : []))));
+    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.filter(c => !c.calc).map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]).concat(/^[a-z0-9]+$/.test(s(f._k)) ? [['_k', f._k]] : [], Object.hasOwn(MAPA.TIPOS, s(f._i)) ? [['_i', f._i]] : []))));
     r.normas = Array.isArray(x.normas) ? x.normas.map(s).filter(Boolean) : [];
     r.configs = arr(x.configs).map(c => ({ t: s(c.t), nota: s(c.nota), texto: s(c.texto) }));
     r.hallazgos = arr(x.hallazgos).map(h => ({ sev: SEV.includes(h.sev) ? h.sev : 'Medio', t: s(h.t), d: s(h.d), rec: s(h.rec) }));
@@ -42,10 +42,10 @@
     if (!IVA.includes(r.iva)) r.iva = IVA[0];
     r.mapas = arr(x.mapas).map(m => {
       const xy = v => Math.min(20000, Math.max(0, Math.round(+v) || 60)), fo = m.fondo && img(m.fondo.src) && +m.fondo.w > 0 && +m.fondo.h > 0;
-      const nodos = arr(m.nodos).map(n => ({ id: s(n.id), tipo: Object.hasOwn(MAPA.TIPOS, n.tipo) ? n.tipo : 'otro', n: s(n.n), ip: s(n.ip), det: s(n.det), cant: s(n.cant), x: xy(n.x), y: xy(n.y) })), ids = new Set(nodos.map(n => n.id));
-      return { t: s(m.t), nota: s(m.nota), ancha: !!m.ancha, fondo: fo ? { src: m.fondo.src, w: +m.fondo.w, h: +m.fondo.h } : null, nodos, enlaces: arr(m.enlaces).filter(e => ids.has(e.a) && ids.has(e.b)).map(e => ({ a: e.a, b: e.b, tipo: Object.hasOwn(MAPA.ENLACES, e.tipo) ? e.tipo : 'Cobre', et: s(e.et), sug: !!e.sug })) };
+      const nodos = arr(m.nodos).map(n => ({ id: s(n.id), tipo: Object.hasOwn(MAPA.TIPOS, n.tipo) ? n.tipo : 'otro', n: s(n.n), ip: s(n.ip), det: s(n.det), cant: s(n.cant), x: xy(n.x), y: xy(n.y), ...(s(n.k) && { k: s(n.k) }), ...(Object.hasOwn(MAPA.TIPOS, s(n.ic)) && { ic: n.ic }), ...(n.sin === true && { sin: true }) })), ids = new Set(nodos.map(n => n.id));
+      return { t: s(m.t), nota: s(m.nota), ancha: !!m.ancha, auto: m.auto === true, mano: m.mano === true, oc: Array.isArray(m.oc) ? m.oc.map(s) : [], fondo: fo ? { src: m.fondo.src, w: +m.fondo.w, h: +m.fondo.h } : null, nodos, enlaces: arr(m.enlaces).filter(e => ids.has(e.a) && ids.has(e.b)).map(e => ({ a: e.a, b: e.b, tipo: Object.hasOwn(MAPA.ENLACES, e.tipo) ? e.tipo : 'Cobre', et: s(e.et), sug: !!e.sug, ...(s(e.au) && { au: s(e.au) }) })) };
     });
-    r.ocultarClaves = x.ocultarClaves !== false;
+    r.ocultarClaves = x.ocultarClaves !== false; r.autoMapa = x.autoMapa !== false;
     ['tecnico', 'cliente', 'visto'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img) }; });
     r.mod = +x.mod || Date.now();
     return r;
@@ -167,7 +167,7 @@
     texto: s => `<div class="caja"><textarea data-k="${s.id}" rows="8" aria-label="${s.t}">${esc(R[s.id])}</textarea>${s.id === 'resumen' ? '<button class="btn" data-a="redactar">Escribirlo ahora para editarlo</button>' : ''}</div>`,
     normas: () => `<div class="caja checks">${[...new Set([...NORMAS, ...R.normas])].map(n => `<label><input type="checkbox" data-norma="${esc(n)}" ${R.normas.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}<div class="agrega"><input id="otraNorma" placeholder="Otra norma o especificación" aria-label="Otra norma"><button class="btn" data-a="norma">Agregar</button></div></div>`,
     tabla: s => `${s.gen ? `<details class="caja" ${R[s.id].length ? '' : 'open'}><summary>Crear varios a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="${s.gen.pre}"></label><label>Desde<input id="gDe" type="number" min="0" value="${R[s.id].length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="${s.gen.n}"></label><label>${s.cols.find(c => c.k === s.gen.sel).l}<select id="gSel">${opc(s.cols.find(c => c.k === s.gen.sel).op, s.gen.val)}</select></label><label>${s.gen.panL}<input id="gPan" placeholder="${s.gen.panP}"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear ${s.fila}s</button></details>` : ''}
-      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}<button class="btn" data-a="fila">Agregar ${s.fila}</button>${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>`,
+      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${s.id === 'equipos' ? '<th>Ícono</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${s.id === 'equipos' ? `<td class="ic" data-ic="${i}">${celdaIcono(i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} ${MAPA.ORIGEN[s.id]?.con === c.k ? 'list="nombres" autocomplete="off"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}${s.id === 'equipos' ? '<button class="btn pri" data-a="masEquipo">Agregar equipo</button> <button class="btn" data-a="fila">Fila en blanco</button>' : `<button class="btn" data-a="fila">Agregar ${s.fila}</button>`}${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>${MAPA.ORIGEN[s.id] ? '<datalist id="nombres"></datalist><div id="vivo"></div>' : ''}`,
     configs: () => `<div class="caja"><label class="chk"><input type="checkbox" data-claves ${R.ocultarClaves ? 'checked' : ''}>Ocultar contraseñas en el informe</label><p class="nota">Reconoce los formatos más comunes (MikroTik, Cisco y similares). Revisa siempre la vista previa. El texto original sí se conserva en tu copia.</p></div>` + R.configs.map((c, i) => `<div class="caja"><div class="campos"><label>Equipo o tema<input data-o="configs.${i}.t" value="${esc(c.t)}" placeholder="Router principal: firewall"></label><label>Explicación para el cliente<input data-o="configs.${i}.nota" value="${esc(c.nota)}"></label><label class="ancho">Configuración<textarea class="mono" spellcheck="false" rows="9" data-o="configs.${i}.texto">${esc(c.texto)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="configs.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="configs">Agregar configuración</button>',
     hallazgos: () => R.hallazgos.map((h, i) => `<div class="caja"><div class="campos"><label>Prioridad<select data-o="hallazgos.${i}.sev">${opc(SEV, h.sev)}</select></label><label>Hallazgo<input data-o="hallazgos.${i}.t" value="${esc(h.t)}"></label><label class="ancho">Descripción<textarea rows="3" data-o="hallazgos.${i}.d">${esc(h.d)}</textarea></label><label class="ancho">Acción recomendada<textarea rows="2" data-o="hallazgos.${i}.rec">${esc(h.rec)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="hallazgos.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="hallazgos">Agregar hallazgo</button>',
     fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Las fotos que tomes en cada punto, cámara o equipo aparecen aquí solas. Toca una para verla o editarla.</p></div>${INFORME.galeria(R).map(g => `<div class="caja">${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="album">${g.l.map(({ f, n, et }) => { const i = R.fotos.indexOf(f); return `<div><button data-a="verFoto" data-v="${i}" aria-label="Ver foto ${n}"><img data-mini="${i}" alt=""></button>${et ? `<b>${esc(et)}</b>` : ''}<input data-o="fotos.${i}.pie" value="${esc(f.pie)}" placeholder="${et ? 'Comentario (opcional)' : 'Descripción'}" aria-label="Descripción de la foto ${n}"></div>`; }).join('')}</div></div>`).join('')}`,
@@ -175,9 +175,10 @@
   };
   function pintarSec() {
     const s = def(sec), p = $('#panel'); if (!s || !p) return;
+    if (s.tipo === 'mapas' || MAPA.ORIGEN[sec]) autoMapa(s.tipo === 'mapas');
     p.innerHTML = `${s.ayuda ? `<p class="nota">${s.ayuda}</p>` : ''}${PANEL[s.tipo](s)}<button class="enlace quitar-sec" data-a="quitarSec">Quitar este apartado del informe</button>`;
     contar();
-    minis(); conFoto();
+    minis(); conFoto(); pintarVivo();
     if (s.tipo === 'mapas') pintarMapa();
     if (s.tipo === 'firmas') document.querySelectorAll('.firma').forEach(firmar);
   }
@@ -285,14 +286,91 @@
     quitarFoto() { if (!confirm('¿Quitar esta foto del informe?')) return; const f = ver.l[ver.p]; R.fotos.splice(R.fotos.indexOf(f), 1); ver.l.splice(ver.p, 1); ver.p = Math.max(0, Math.min(ver.p, ver.l.length - 1)); cambio(); pintarFoto(); }
   });
 
+  /* ---------- Mapa automático e íconos ---------- */
+  let previo = '', elegir = { fn: null, varios: false };
+  const mapaVacio = () => ({ t: '', nota: '', ancha: false, auto: false, mano: false, oc: [], fondo: null, nodos: [], enlaces: [] });
+  const filaDe = n => { const [s, k] = (n?.k || '').split('.'); return k ? R[s]?.find(f => f._k === k) : null; };
+  /* crear: solo cuando la persona está agregando equipos; abrir un informe viejo no le añade nada. */
+  function autoMapa(crear) {
+    let m = R.mapas.find(x => x.auto);
+    if (!m) {
+      if (!crear || !R.autoMapa || R.mapas.length || !MAPA.elementos(R, clave).length) return;
+      m = { ...mapaVacio(), auto: true }; R.mapas.push(m); if (!R.sec.includes('mapas')) R.sec.push('mapas');
+    }
+    if (MAPA.sincronizar(m, R, uid, clave)) cambio();
+  }
+  const avisoSug = m => { const n = m.enlaces.filter(e => e.sug).length; return n ? `<div class="caja aviso-off">${n > 1 ? `Hay ${n} conexiones sugeridas` : 'Hay 1 conexión sugerida'} según el tipo de equipo. Revisa que coincidan con la instalación. <button class="btn s" data-a="confirmar">Están correctas</button></div>` : ''; };
+  function pintarVivo() {
+    const c = $('#vivo'); if (!c) return;
+    const m = R.mapas.find(x => x.auto), nom = $('#nombres'); if (nom) nom.innerHTML = [...new Set([...(m?.nodos || []).map(nombre), ...R.equipos.map(f => f.n.trim())])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
+    c.innerHTML = m?.nodos.length ? `<div class="caja"><div class="fila-m"><h3>Mapa de red</h3><button class="btn s" data-a="verMapa">Editar mapa</button></div>${avisoSug(m)}<div class="vivo">${MAPA.svg(m)}</div>${MAPA.leyenda(m)}</div>`
+      : !m && MAPA.elementos(R, clave).length ? '<div class="caja"><button class="btn" data-a="mapaEquipos">Dibujar el mapa con estos equipos</button></div>' : '';
+  }
+  function celdaIcono(i) { const t = MAPA.tipoDe(R.equipos[i]); return `<button class="ico" data-a="icono" data-v="${i}" title="${MAPA.TIPOS[t][0]}" aria-label="Cambiar ícono, fila ${i + 1}: ${MAPA.TIPOS[t][0]}">${MAPA.icono(t)}<span>${MAPA.TIPOS[t][0]}</span><u>Cambiar ícono</u></button>`; }
+  function ponerIcono(f, id) { const a = MAPA.TIPOS[MAPA.tipoDe(f)][0]; if (!f.tipo.trim() || f.tipo === a) f.tipo = MAPA.TIPOS[id][0]; f._i = id; }
+  /* Al cambiar el nombre de un equipo, lo que estaba conectado a él lo sigue. */
+  function renombrar(a, b) {
+    a = a.trim(); b = b.trim(); if (!a || !b || a === b) return;
+    if (R.equipos.some(f => f.n.trim() === a)) return;
+    Object.entries(MAPA.ORIGEN).forEach(([s, o]) => { if (o.con) R[s].forEach(f => { if (f[o.con].trim().toLowerCase() === a.toLowerCase()) { f[o.con] = b; return; } const [p, ...q] = f[o.con].split('/'); if (p.trim().toLowerCase() === a.toLowerCase()) f[o.con] = [b, ...q.map(x => x.trim())].join(' / '); }); });
+  }
+  /* Redibujar mientras se presiona movería la pantalla y se perdería ese clic: se espera a que termine. */
+  let abajo = false, luego = null;
+  const alSoltar = fn => { if (abajo) luego = fn; else fn(); };
+  ['pointerdown', 'mousedown'].forEach(x => document.addEventListener(x, () => { abajo = true; }, true));
+  ['pointerup', 'mouseup', 'pointercancel'].forEach(x => document.addEventListener(x, () => { abajo = false; if (luego) setTimeout(() => { const f = luego; luego = null; f?.(); }, 30); }, true));
+  function trasCelda(t) {
+    const [i, k] = t.dataset.t.split('.'), o = MAPA.ORIGEN[sec];
+    if (k === o.n) { renombrar(previo, t.value); document.querySelectorAll('[data-t]').forEach(e => { const [j, c] = e.dataset.t.split('.'); if (c === o.con && R[sec][j]) e.value = R[sec][j][c]; }); }
+    previo = t.value; autoMapa(true); cambio();
+    alSoltar(() => { if (sec !== 'equipos' && !MAPA.ORIGEN[sec]) return; pintarVivo(); const c = $(`[data-ic="${i}"]`); if (c && R?.equipos[i]) c.innerHTML = celdaIcono(+i); });
+  }
+  function trasNodo(t) {
+    const [, a, , i, k] = t.dataset.o.split('.'), n = R.mapas[a].nodos[i], f = filaDe(n), c = f && MAPA.ORIGEN[n.k.split('.')[0]][k];
+    if (c) f[c] = t.value;
+    if (k === 'n') renombrar(previo, t.value);
+    /* La ficha no se repinta: se perdería el campo al que la persona acaba de pasar. */
+    previo = t.value; autoMapa(); cambio(); dibujar(); if (k === 'n') $('#ficha-nodo h3').textContent = nombre(n);
+  }
+  function agregarEquipo(id) {
+    const [n, nivel] = MAPA.TIPOS[id], m = sec === 'mapas' ? R.mapas[mi] : R.mapas.find(x => x.auto) || R.mapas[0];
+    /* Internet, sedes y sitios no son equipos instalados: van solo en el mapa. */
+    if (nivel === 0 || MAPA.INFO[id][0] === 'Lugares' || (m && !m.auto && sec === 'mapas')) {
+      let x = m; if (!x) { x = { ...mapaVacio(), auto: true }; R.mapas.push(x); if (!R.sec.includes('mapas')) R.sec.push('mapas'); }
+      const y = Math.max(60, ...x.nodos.map(q => q.y)), q = { id: uid(), tipo: id, n: nivel === 0 ? n : '', ip: '', det: '', cant: '', x: 90 + x.nodos.length % 6 * 150, y: x.nodos.length ? y + (x.nodos.length % 6 ? 0 : 130) : 60 };
+      if (q.n && x.nodos.some(z => z.n === q.n)) q.n += ' ' + (x.nodos.filter(z => z.tipo === id).length + 1);
+      x.nodos.push(q); ms = q.id; autoMapa(); if (x.auto && !x.mano && !x.fondo) MAPA.ordenar(x); cambio(); return `${n} agregado al mapa`;
+    }
+    const pre = MAPA.INFO[id][2], num = R.equipos.reduce((a, f) => { const z = new RegExp('^' + pre + '-?(\\d+)$', 'i').exec(f.n.trim()); return z ? Math.max(a, +z[1]) : a; }, 0) + 1, nom = `${pre}-${String(num).padStart(2, '0')}`;
+    if (!R.sec.includes('equipos')) R.sec.push('equipos');
+    const vacia = R.equipos.findIndex(f => !f._k && !f._i && def('equipos').cols.every(c => !f[c.k].trim())), f = { ...filaNueva(def('equipos')), n: nom, tipo: n, _i: id };
+    if (vacia < 0) R.equipos.push(f); else R.equipos[vacia] = f;
+    autoMapa(true); cambio(); return `${nom} agregado`;
+  }
+  function abrirIconos(tit, fn, varios) {
+    let d = $('#iconos');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'iconos'; document.body.append(d);
+      d.addEventListener('close', () => { d.innerHTML = ''; if (R && modo === 'editar' && elegir.varios) pintarEditor(); });
+      d.addEventListener('click', e => { if (e.target === d) d.close(); });
+      d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'qi') { e.preventDefault(); if (e.target.value.trim()) d.querySelector('.rej button')?.click(); } });
+    }
+    elegir = { fn, varios }; d.setAttribute('aria-label', tit);
+    d.innerHTML = `<div class="i-cab"><div class="f-cab"><b>${esc(tit)}</b><button class="btn s ${varios ? 'pri' : ''}" data-a="cerrarIconos">${varios ? 'Listo' : 'Cancelar'}</button></div><input id="qi" type="search" placeholder="Buscar: switch, cámara, puerta, antena…" aria-label="Buscar ícono" autocomplete="off"><p class="cuantos" role="status"></p></div><div id="ri"></div>`;
+    pintarIconos(''); d.showModal(); if (matchMedia('(pointer:fine)').matches) $('#qi').focus(); else d.querySelector('.f-cab button').focus();
+  }
+  function pintarIconos(q) {
+    const l = MAPA.buscar(q), b = k => `<button data-a="ponIcono" data-v="${k}">${MAPA.icono(k, 30)}<span>${MAPA.TIPOS[k][0]}</span></button>`, cats = [...new Set(l.map(k => MAPA.INFO[k][0]))];
+    $('#ri').innerHTML = !l.length ? `<p class="vacio">No hay un ícono para «${esc(q)}». Puedes usar el genérico y escribir su nombre.</p><div class="rej">${b('otro')}</div>` : q.trim() ? `<div class="rej">${l.map(b).join('')}</div>` : cats.map(c => `<h3>${c}</h3><div class="rej">${l.filter(k => MAPA.INFO[k][0] === c).map(b).join('')}</div>`).join('');
+  }
+
   /* ---------- Mapas de red ---------- */
   PANEL.mapas = () => {
     const m = R.mapas[mi];
     if (!m) return `<div class="caja vacio-m"><p>Aún no hay mapas en este informe.</p><div class="acc"><button class="btn pri" data-a="mapaEquipos">Generar desde equipos</button><button class="btn" data-a="mapaNuevo">Empezar en blanco</button></div></div>`;
-    const tipos = v => Object.entries(MAPA.TIPOS).map(([k, x]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${x[0]}</option>`).join('');
     return `<div class="acc pest">${R.mapas.map((x, i) => `<button class="btn s ${i === mi ? 'sel' : ''}" data-a="mapaVer" data-v="${i}" aria-pressed="${i === mi}">${esc(x.t || 'Mapa ' + (i + 1))}</button>`).join('')}<button class="btn s" data-a="mapaNuevo">Nuevo mapa</button></div>
       <div class="caja"><div class="campos"><label>Título del mapa<input data-o="mapas.${mi}.t" value="${esc(m.t)}" placeholder="Topología general"></label><label>Descripción<input data-o="mapas.${mi}.nota" value="${esc(m.nota)}"></label></div><label class="chk"><input type="checkbox" data-ancha ${m.ancha ? 'checked' : ''}>Usar una página horizontal completa en el PDF</label></div>
-      <div class="caja"><div class="herr"><label>Tipo de equipo<select id="mTipo">${tipos('switch')}</select></label><button class="btn pri" data-a="nodo">Agregar</button><button class="btn" data-a="mapaEquipos">Traer de equipos</button><button class="btn" data-a="mapaOrdenar" ${m.fondo ? 'disabled' : ''}>Ordenar</button><label class="btn">${m.fondo ? 'Cambiar plano' : 'Poner plano de fondo'}<input type="file" id="plano" accept="image/*" class="oculto"></label>${m.fondo ? '<button class="btn" data-a="sinPlano">Quitar plano</button>' : ''}<button class="btn" data-a="mapaPng">Descargar imagen</button></div>
+      <div class="caja"><div class="herr"><button class="btn pri" data-a="masEquipo">Agregar equipo</button>${m.auto && !m.oc.length ? '' : `<button class="btn" data-a="mapaEquipos">${m.auto ? 'Mostrar equipos ocultos' : 'Dibujar con mis equipos'}</button>`}<button class="btn" data-a="mapaOrdenar" ${m.fondo ? 'disabled' : ''}>Ordenar</button><label class="btn">${m.fondo ? 'Cambiar plano' : 'Poner plano de fondo'}<input type="file" id="plano" accept="image/*" class="oculto"></label>${m.fondo ? '<button class="btn" data-a="sinPlano">Quitar plano</button>' : ''}<button class="btn" data-a="mapaPng">Descargar imagen</button></div>
       <div class="lienzo"><svg id="lienzo" ${MAPA.FUENTE} aria-label="Mapa editable"></svg></div><div id="leyenda"></div></div>
       <div id="ficha-nodo"></div><button class="btn s rojo" data-a="mapaQuitar">Eliminar este mapa</button>`;
   };
@@ -304,18 +382,22 @@
   const nombre = n => n.n || MAPA.TIPOS[n.tipo][0];
   function fichaNodo() {
     const c = $('#ficha-nodo'), m = R.mapas[mi]; if (!c || !m) return;
-    const i = m.nodos.findIndex(n => n.id === ms), n = m.nodos[i], p = `mapas.${mi}.`, sug = m.enlaces.filter(e => e.sug).length;
-    const av = sug ? `<div class="caja aviso-off">Se sugirieron ${sug} conexión(es) según el tipo de equipo. Revísalas y confirma que coinciden con la instalación. <button class="btn s" data-a="confirmar">Confirmar conexiones</button></div>` : '';
+    const i = m.nodos.findIndex(n => n.id === ms), n = m.nodos[i], p = `mapas.${mi}.`, grupo = n?.k?.includes('#');
+    const av = avisoSug(m);
     if (!n) { c.innerHTML = av + `<p class="nota">${m.nodos.length ? 'Toca un equipo del mapa para editarlo o conectarlo.' : 'Agrega el primer equipo.'}</p>`; return; }
     const en = m.enlaces.map((e, k) => [e, k]).filter(([e]) => e.a === ms || e.b === ms);
-    c.innerHTML = av + `<div class="caja"><h3>Equipo seleccionado</h3><div class="campos tres"><label>Nombre<input data-o="${p}nodos.${i}.n" value="${esc(n.n)}"></label><label>Tipo<select data-o="${p}nodos.${i}.tipo">${Object.entries(MAPA.TIPOS).map(([k, x]) => `<option value="${k}" ${k === n.tipo ? 'selected' : ''}>${x[0]}</option>`).join('')}</select></label><label>IP<input data-o="${p}nodos.${i}.ip" value="${esc(n.ip)}"></label><label>Detalle<input data-o="${p}nodos.${i}.det" value="${esc(n.det)}" placeholder="Modelo o ubicación"></label><label>Cantidad<input data-o="${p}nodos.${i}.cant" value="${esc(n.cant)}" inputmode="numeric" placeholder="1"></label></div>
+    c.innerHTML = av + `<div class="caja"><h3>${esc(nombre(n))}</h3>${grupo ? '<p class="nota">Se arma con la tabla de cámaras.</p>' : ''}<button class="elegir" data-a="iconoNodo">${MAPA.icono(n.tipo)}<span>${MAPA.TIPOS[n.tipo][0]}</span><u>Cambiar ícono</u></button>${grupo ? '' : `<div class="campos tres"><label>Nombre<input data-o="${p}nodos.${i}.n" value="${esc(n.n)}"></label><label>IP<input data-o="${p}nodos.${i}.ip" value="${esc(n.ip)}"></label><label>Detalle<input data-o="${p}nodos.${i}.det" value="${esc(n.det)}" placeholder="Modelo o ubicación"></label><label>Cantidad<input data-o="${p}nodos.${i}.cant" value="${esc(n.cant)}" inputmode="numeric" placeholder="1" ${n.k ? 'disabled' : ''}></label></div>`}
       <h3 class="sep">Conexiones</h3>${en.map(([e, k]) => `<div class="con"><b>${esc(nombre(m.nodos.find(x => x.id === (e.a === ms ? e.b : e.a))))}</b><select data-o="${p}enlaces.${k}.tipo" aria-label="Medio">${opc(Object.keys(MAPA.ENLACES), e.tipo)}</select><input data-o="${p}enlaces.${k}.et" value="${esc(e.et)}" placeholder="Puerto o velocidad" aria-label="Etiqueta"><button class="quitar" data-a="sinEnlace" data-v="${k}" aria-label="Quitar conexión">✕</button></div>`).join('') || '<p class="nota">Sin conexiones.</p>'}
-      <div class="acc"><select id="mCon" aria-label="Conectar con">${m.nodos.filter(x => x.id !== ms && !en.some(([e]) => e.a === x.id || e.b === x.id)).map(x => `<option value="${esc(x.id)}">${esc(nombre(x))}${x.ip ? ' · ' + esc(x.ip) : ''}</option>`).join('')}</select><button class="btn" data-a="unir">Conectar</button><button class="btn" data-a="unirToque" aria-pressed="${uniendo}">${uniendo ? 'Toca el otro equipo…' : 'Conectar tocando'}</button><button class="btn rojo" data-a="sinNodo">Eliminar equipo</button></div></div>`;
+      <div class="acc"><select id="mCon" aria-label="Conectar con">${m.nodos.filter(x => x.id !== ms && !en.some(([e]) => e.a === x.id || e.b === x.id)).map(x => `<option value="${esc(x.id)}">${esc(nombre(x))}${x.ip ? ' · ' + esc(x.ip) : ''}</option>`).join('')}</select><button class="btn" data-a="unir">Conectar</button><button class="btn" data-a="unirToque" aria-pressed="${uniendo}">${uniendo ? 'Toca el otro equipo…' : 'Conectar tocando'}</button><button class="btn rojo" data-a="sinNodo">Quitar del mapa</button></div></div>`;
   }
   function conectar(a, b) {
     const m = R.mapas[mi]; if (!b || a === b || m.enlaces.some(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) return;
-    const en = id => ['medidor', 'paneles', 'inversor', 'bateria', 'ups', 'tablero'].includes(m.nodos.find(n => n.id === id).tipo);
-    m.enlaces.push({ a, b, tipo: en(a) && en(b) ? 'Eléctrico' : 'Cobre', et: '', sug: false }); cambio();
+    const N = id => m.nodos.find(n => n.id === id), niv = n => MAPA.TIPOS[n.tipo][1];
+    /* El equipo de menor jerarquía es el que queda «conectado a» el otro; si su fila lo permite, se anota en la tabla. */
+    const [h, p] = niv(N(a)) >= niv(N(b)) ? [N(a), N(b)] : [N(b), N(a)], f = m.auto && filaDe(h), c = f && MAPA.ORIGEN[h.k.split('.')[0]].con;
+    if (c && !f[c].trim()) f[c] = nombre(p);
+    else m.enlaces.push({ a: p.id, b: h.id, tipo: MAPA.esEnergia(h.tipo) && MAPA.esEnergia(p.tipo) ? 'Eléctrico' : 'Cobre', et: '', sug: false });
+    delete h.sin; if (m.auto) { autoMapa(); if (!m.mano && !m.fondo) MAPA.ordenar(m); } cambio();
   }
   function pintarMapa() {
     const v = $('#lienzo'); if (!v) return;
@@ -323,42 +405,58 @@
     let g = null;
     const pt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(v.getScreenCTM().inverse());
     v.onpointerdown = e => {
+      if ($('#ficha-nodo').contains(document.activeElement)) document.activeElement.blur();
       const id = e.target.closest('[data-n]')?.dataset.n;
       if (uniendo && id && id !== ms) { conectar(ms, id); uniendo = false; dibujar(); return fichaNodo(); }
       uniendo = false; ms = id || null;
       if (id) { const n = R.mapas[mi].nodos.find(x => x.id === id), p = pt(e); g = { n, dx: n.x - p.x, dy: n.y - p.y }; v.setPointerCapture(e.pointerId); }
       dibujar(); fichaNodo();
     };
-    v.onpointermove = e => { if (!g) return; const p = pt(e); g.n.x = Math.max(60, Math.round((p.x + g.dx) / 5) * 5); g.n.y = Math.max(40, Math.round((p.y + g.dy) / 5) * 5); g.mov = true; dibujar(); };
+    v.onpointermove = e => { if (!g) return; const p = pt(e); g.n.x = Math.max(60, Math.round((p.x + g.dx) / 5) * 5); g.n.y = Math.max(40, Math.round((p.y + g.dy) / 5) * 5); g.mov = true; R.mapas[mi].mano = true; dibujar(); };
     v.onpointerup = v.onpointercancel = () => { if (g?.mov) cambio(); g = null; };
     v.onkeydown = e => {
       const id = e.target.closest('[data-n]')?.dataset.n, d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
       if (!id || !(d || e.key === 'Enter')) return;
       e.preventDefault(); if (uniendo && id !== ms && !d) { conectar(ms, id); uniendo = false; } else ms = id;
-      if (d) { const n = R.mapas[mi].nodos.find(x => x.id === id); n.x = Math.max(60, n.x + d[0]); n.y = Math.max(40, n.y + d[1]); cambio(); }
+      if (d) { const n = R.mapas[mi].nodos.find(x => x.id === id); n.x = Math.max(60, n.x + d[0]); n.y = Math.max(40, n.y + d[1]); R.mapas[mi].mano = true; cambio(); }
       dibujar(); fichaNodo(); v.querySelector(`[data-n="${CSS.escape(id)}"]`)?.focus();
     };
   }
   function ACC_MAPA() {
-    const M = () => R.mapas[mi], fin = () => { cambio(); pintarSec(); }, nuevo = () => { R.mapas.push({ t: '', nota: '', ancha: false, fondo: null, nodos: [], enlaces: [] }); mi = R.mapas.length - 1; ms = null; };
+    const M = () => R.mapas[mi], fin = () => { cambio(); pintarSec(); }, nuevo = () => { R.mapas.push(mapaVacio()); mi = R.mapas.length - 1; ms = null; };
     return {
       mapaNuevo() { nuevo(); fin(); },
       mapaVer(i) { mi = +i; ms = null; uniendo = false; pintarSec(); },
-      mapaQuitar() { if (confirm('¿Eliminar este mapa?')) { R.mapas.splice(mi, 1); mi = 0; ms = null; fin(); } },
+      mapaQuitar() { if (confirm('¿Eliminar este mapa?')) { if (M().auto) R.autoMapa = false; R.mapas.splice(mi, 1); mi = 0; ms = null; fin(); } },
       mapaEquipos() {
-        if (!R.equipos.some(f => f.n || f.tipo || f.mod)) return aviso('Primero llena el apartado «Equipos instalados».', true);
-        if (!M()) nuevo();
-        const k = MAPA.traer(M(), R.equipos, uid); if (k && !M().fondo) MAPA.ordenar(M());
-        if (M().nodos.length > 9) M().ancha = true;
-        fin(); aviso(k ? k + ' equipo(s) agregados al mapa' : 'El mapa ya tiene todos los equipos de la tabla');
+        let m = R.mapas.find(x => x.auto) || M();
+        if (!MAPA.elementos(R, clave).length) return aviso('Primero agrega equipos o cámaras en sus apartados.', true);
+        if (!m) { nuevo(); m = M(); }
+        if (!m.auto) { m.auto = true; m.mano = m.nodos.length > 0; }
+        R.autoMapa = true; m.oc = []; if (!R.sec.includes('mapas')) R.sec.push('mapas');
+        autoMapa(); mi = R.mapas.indexOf(m); fin();
       },
-      mapaOrdenar() { MAPA.ordenar(M()); fin(); },
-      nodo() { const m = M(), i = m.nodos.length, n = { id: uid(), tipo: $('#mTipo').value, n: '', ip: '', det: '', cant: '', x: 90 + i % 6 * 150, y: 70 + Math.floor(i / 6) % 4 * 120 }; m.nodos.push(n); ms = n.id; cambio(); dibujar(); fichaNodo(); },
+      mapaOrdenar() { M().mano = false; MAPA.ordenar(M()); fin(); },
       unir() { conectar(ms, $('#mCon').value); dibujar(); fichaNodo(); },
+      verMapa() { const i = R.mapas.findIndex(m => m.auto); if (!R.sec.includes('mapas')) R.sec.push('mapas'); A.sec('mapas'); if (i > 0) A.mapaVer(i); },
+      iconoNodo() { const m = M(), n = m.nodos.find(x => x.id === ms); abrirIconos('Ícono de ' + nombre(n), id => { const f = filaDe(n); if (f && n.k.startsWith('equipos.')) ponerIcono(f, id); else { n.tipo = id; if (n.k) n.ic = id; } autoMapa(); cambio(); dibujar(); fichaNodo(); }); },
       unirToque() { uniendo = !uniendo; dibujar(); fichaNodo(); },
-      sinEnlace(k) { M().enlaces.splice(+k, 1); cambio(); dibujar(); fichaNodo(); },
-      sinNodo() { const m = M(); m.nodos = m.nodos.filter(n => n.id !== ms); m.enlaces = m.enlaces.filter(e => e.a !== ms && e.b !== ms); ms = null; cambio(); dibujar(); fichaNodo(); },
-      confirmar() { M().enlaces.forEach(e => e.sug = false); cambio(); fichaNodo(); },
+      sinEnlace(k) {
+        const m = M(), e = m.enlaces.splice(+k, 1)[0], n = e.au && m.nodos.find(x => x.k === e.au);
+        /* La conexión viene de la tabla: se borra también allí para que no vuelva a aparecer. */
+        if (n) { n.sin = true; const f = filaDe(n), c = MAPA.ORIGEN[n.k.split('.')[0]]?.con; if (f && c) f[c] = ''; }
+        autoMapa(); cambio(); dibujar(); fichaNodo();
+      },
+      sinNodo() { const m = M(), n = m.nodos.find(x => x.id === ms); if (n.k) { m.oc.push(n.k); aviso('Oculto en el mapa. Sigue en su tabla.'); } m.nodos = m.nodos.filter(n => n.id !== ms); m.enlaces = m.enlaces.filter(e => e.a !== ms && e.b !== ms); ms = null; cambio(); pintarSec(); },
+      confirmar() {
+        const m = sec === 'mapas' ? M() : R.mapas.find(x => x.auto);
+        m.enlaces.filter(e => e.sug).forEach(e => {
+          e.sug = false; const n = m.nodos.find(x => x.k && x.k === e.au), p = n && m.nodos.find(x => x.id === (e.a === n.id ? e.b : e.a)); if (!p) return;
+          const c = MAPA.ORIGEN[n.k.split(/[.#]/)[0]]?.con; if (!c) return;
+          (n.k.includes('#') ? R.camaras.filter(f => !f.con.trim()) : [filaDe(n)]).forEach(f => { if (f && !f[c].trim()) f[c] = nombre(p); });
+        });
+        fin(); aviso('Conexiones confirmadas');
+      },
       sinPlano() { M().fondo = null; fin(); },
       async mapaPng() {
         const m = M(); if (!m.nodos.length && !m.fondo) return aviso('El mapa está vacío.', true);
@@ -412,13 +510,13 @@
     abrirSec(id) { sec = sec === id ? '' : id; mi = 0; ms = null; uniendo = mas = false; pintarEditor(); const b = $('#b-' + id); b.querySelector('button').focus({ preventScroll: true }); scrollTo(0, b.getBoundingClientRect().top + scrollY - barra.offsetHeight - 12); },
     quitarSec() { if (!INFORME.vacia(R, def(sec)) && !confirm('Este apartado dejará de salir en el informe. Los datos no se borran. ¿Quitarlo?')) return; R.sec = R.sec.filter(x => x !== sec); sec = ''; cambio(); pintarEditor(); },
     masCols() { mas = true; pintarSec(); },
-    async ver() { await asegurar(); pintarVista(); scrollTo(0, 0); },
+    async ver() { autoMapa(); await asegurar(); pintarVista(); scrollTo(0, 0); },
     async entregar() { R.estado = 'Final'; cambio(); pintarVista(); await A.pdf(); },
     borrador() { R.estado = 'Borrador'; cambio(); pintarVista(); },
     async pdf() { await Promise.all([...document.querySelectorAll('.informe img')].map(i => i.decode().catch(() => 0))); document.title = archivo(R); window.print(); },
     redactar() { if (!R.resumen.trim() || confirm('¿Reemplazar el resumen actual?')) { R.resumen = INFORME.redactar(R); cambio(); pintarSec(); } },
     norma() { const v = $('#otraNorma').value.trim(); if (v && !R.normas.includes(v)) { R.normas.push(v); cambio(); pintarSec(); } },
-    fila() { const s = def(sec), u = R[sec].at(-1), n = filaNueva(s); if (u) s.cols.forEach(c => { if (c.op && !['res', 'estado'].includes(c.k)) n[c.k] = u[c.k]; }); R[sec].push(n); cambio(); pintarSec(); document.querySelector('#panel tbody tr:last-child input').focus(); },
+    fila() { const s = def(sec), u = R[sec].at(-1), n = filaNueva(s); if (u) s.cols.forEach(c => { if (c.op && !['res', 'estado'].includes(c.k)) n[c.k] = u[c.k]; }); R[sec].push(n); autoMapa(true); cambio(); pintarSec(); document.querySelector('#panel tbody tr:last-child td:not(.f):not(.ic) input').focus(); },
     quitar(i) {
       const f = R[sec][+i], l = fotosDe(sec, f);
       if (l.length && !confirm(`Esta fila tiene ${l.length} foto(s), que también se quitarán. ¿Continuar?`)) return;
@@ -430,12 +528,16 @@
       l.forEach(f => f.res = 'Pasa'); cambio(); pintarSec();
     },
     ...ACC_FOTOS(),
+    icono(i) { const f = R[sec][+i]; abrirIconos('Elige el ícono', id => { ponerIcono(f, id); autoMapa(true); cambio(); pintarSec(); }); },
+    masEquipo() { let n = 0; abrirIconos('Agregar equipos', id => { const t = agregarEquipo(id); n++; $('#iconos .cuantos').textContent = `${t}. ${n > 1 ? `Van ${n}.` : 'Puedes elegir otro.'}`; }, true); },
+    ponIcono(id) { elegir.fn(id); if (!elegir.varios) $('#iconos').close(); },
+    cerrarIconos() { $('#iconos').close(); },
     generar() {
       const n = +$('#gN').value, de = +$('#gDe').value, pan = $('#gPan').value.trim();
       if (!Number.isInteger(n) || n < 1 || n > 500 || !Number.isInteger(de) || de < 0) return aviso('Escribe una cantidad entre 1 y 500 y un número inicial válido.', true);
       const s = def(sec), g = s.gen, pre = $('#gPre').value, d = Math.max(2, String(de + n - 1).length);
       for (let i = 0; i < n; i++) R[sec].push({ ...filaNueva(s), id: pre + String(de + i).padStart(d, '0'), ubi: $('#gUbi').value.trim(), [g.pan]: pan ? `${pan} / ${de + i}` : '', [g.sel]: $('#gSel').value });
-      cambio(); pintarSec(); aviso(`${n} ${s.fila}s creados`.replace('cámaras creados', 'cámaras creadas'));
+      autoMapa(true); cambio(); pintarSec(); aviso(`${n} ${s.fila}s creados`.replace('cámaras creados', 'cámaras creadas'));
     },
     masO(k) { R[k].push(k === 'configs' ? { t: '', nota: '', texto: '' } : { sev: 'Medio', t: '', d: '', rec: '' }); cambio(); pintarSec(); },
     quitarO(v) { const [k, i] = v.split('.'), o = R[k][i]; if ((o.t || o.texto || o.d) && !confirm('¿Quitar este elemento?')) return; R[k].splice(+i, 1); cambio(); pintarSec(); },
@@ -459,9 +561,11 @@
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'buscar') return items(t.value);
+    if (t.id === 'qi') return pintarIconos(t.value);
     if (!R) return;
     if (d.k) poner(d.k, t.value); else if (d.o) { poner(d.o, t.value); if (sec === 'mapas') dibujar(); } else if (d.t) celda(d.t, t.value);
   });
+  document.addEventListener('focusin', e => { if (e.target.dataset?.t || e.target.dataset?.o) previo = e.target.value; });
   document.addEventListener('change', async e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'agregar') { if (t.value) { R.sec.push(t.value); cambio(); sec = ''; A.abrirSec(t.value); } return; }
@@ -475,6 +579,8 @@
     }
     if ('claves' in d) { R.ocultarClaves = t.checked; return cambio(); }
     if (t.id === 'fotos') return agregarFotos([...t.files], null);
+    if (d.t && MAPA.ORIGEN[sec]) return trasCelda(t);
+    if (d.o && /^mapas\.\d+\.nodos\./.test(d.o)) return trasNodo(t);
     if (d.foto) return agregarFotos([...t.files], R[sec][+d.foto]);
     if (t.id === 'otraFoto') return agregarFotos([...t.files], ver.fila);
     if (t.id === 'refFoto') { const [k, i] = t.value.split('#'); ver.l[ver.p].ref = k ? k + '.' + clave(R[k][+i]) : ''; cambio(); return pintarFoto(); }
@@ -505,7 +611,7 @@
       });
       if (sec === 'fibra') { const f = R.fibra[n], p = num(f.perd), q = num(f.lim); if (p !== null && q !== null) f.res = p <= q ? 'Pasa' : 'Falla'; }
     });
-    cambio(); pintarSec();
+    autoMapa(true); cambio(); pintarSec();
   });
   navigator.storage?.persist?.();
   pintarLista();

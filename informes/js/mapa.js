@@ -26,7 +26,26 @@ window.MAPA = (function () {
     otro: ['Otro equipo', 6, 'M4 6h16v12H4ZM8 12h8', /$^/]
   };
   const ENLACES = { 'Cobre': ['#1F3A5F', 2, ''], 'Fibra': ['#B45309', 2.5, '14 3 3 3'], 'Inalámbrico': ['#475569', 2, '3 5'], 'Eléctrico': ['#9B1C1C', 2.5, '9 4'] };
-  const detectar = t => Object.keys(TIPOS).find(k => TIPOS[k][3].test(t)) || 'otro';
+  /* Librería: a los tipos básicos se suman los de iconos.js. INFO: [categoría, palabras, prefijo]. */
+  const INFO = {}, llano = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const PROPIOS = Object.keys(TIPOS);
+  PROPIOS.forEach(k => { INFO[k] = ICONOS.BASE[k]; });
+  Object.entries(ICONOS.MAS).forEach(([k, [n, cat, niv, d, pal, pre]]) => { TIPOS[k] = [n, niv, d, /$^/]; INFO[k] = [cat, pal, pre]; });
+  const indice = Object.keys(TIPOS).map(k => [k, llano([TIPOS[k][0], INFO[k][1], INFO[k][0]].join(' ')).split(/[^a-z0-9]+/).filter(Boolean)]);
+  /* Cada palabra escrita debe coincidir con el inicio de alguna palabra del ícono. Primero, los que coinciden en el nombre. */
+  function buscar(q) {
+    const w = llano(q).split(/[^a-z0-9]+/).filter(Boolean), nom = k => llano(TIPOS[k][0]);
+    return indice.filter(([, p]) => w.every(x => p.some(y => y.startsWith(x)))).map(x => x[0]).sort((a, b) => w.every(x => nom(b).includes(x)) - w.every(x => nom(a).includes(x)));
+  }
+  const esEnergia = t => INFO[t][0] === 'Energía';
+  /* El nombre exacto de un ícono gana; luego, las reglas generales; al final, alguna palabra clave. */
+  function detectar(t) {
+    const x = llano(t).trim(); if (!x) return 'otro';
+    const e = Object.keys(TIPOS).find(k => llano(TIPOS[k][0]) === x) || PROPIOS.find(k => TIPOS[k][3].test(t)); if (e) return e;
+    const w = x.split(/[^a-z0-9]+/).filter(p => p.length > 3);
+    return indice.find(([, p]) => w.some(y => p.includes(y)))?.[0] || 'otro';
+  }
+  const icono = (t, n = 24) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${TIPOS[t][2]}"/></svg>`;
   const corta = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const PASO = 140, NIVEL = 150;
 
@@ -93,23 +112,69 @@ window.MAPA = (function () {
   const svg = m => { const b = caja(m); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.join(' ')}" width="${b[2]}" height="${b[3]}" ${FUENTE} role="img" aria-label="${esc(m.t || 'Mapa de red')}">${interior(m)}</svg>`; };
   const leyenda = m => { const u = Object.keys(ENLACES).filter(k => m.enlaces.some(e => e.tipo === k)); return u.length ? '<div class="leyenda">' + u.map(k => { const [c, w, d] = ENLACES[k]; return `<span><svg width="38" height="8" aria-hidden="true"><path d="M0 4H38" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/></svg>${k}</span>`; }).join('') + '</div>' : ''; };
 
-  /* Agrega los equipos de la tabla que aún no están en el mapa. */
-  function traer(m, equipos, uid) {
-    const k = s => String(s || '').trim().toLowerCase(), nuevos = [];
-    equipos.forEach(f => {
-      const n = f.n || f.tipo || f.mod; if (!n) return;
-      if (f.n ? m.nodos.some(x => k(x.n) === k(f.n)) : m.nodos.some(x => k(x.n) === k(n) && k(x.ip) === k(f.ip))) return;
-      const tipo = [f.tipo, f.n, f.mod].map(detectar).find(t => t !== 'otro') || 'otro';
-      const o = { id: uid(), tipo, n, ip: f.ip || '', det: f.n ? f.mod || '' : '', cant: '', x: 90, y: 60 }; m.nodos.push(o); nuevos.push([o, f.con]);
+  /* ---- Mapa automático: se arma con las tablas del informe ---- */
+  /* Columnas de cada tabla: nombre, IP, detalle y «conectado a». */
+  const ORIGEN = {
+    equipos: { n: 'n', ip: 'ip', det: 'mod', con: 'con' }, camaras: { n: 'id', ip: 'ip', det: 'ubi', con: 'con', tipo: () => 'camara' },
+    inversores: { n: 'id', det: 'mod', tipo: f => f.tipo === 'UPS' ? 'ups' : 'inversor' }, strings: { n: 'id', con: 'inv', tipo: () => 'paneles' }, baterias: { n: 'id', det: 'mod', tipo: () => 'bateria' }
+  };
+  const igual = s => String(s ?? '').trim().toLowerCase(), sinPuerto = s => String(s ?? '').split('/')[0].trim();
+  const tipoDe = f => f._i || [f.tipo, f.n, f.mod].map(detectar).find(t => t !== 'otro') || 'otro';
+  function elementos(r, clave) {
+    const l = [];
+    Object.entries(ORIGEN).forEach(([id, o]) => {
+      if (!r.sec.includes(id)) return;
+      const t = f => String(f ?? '').trim();
+      let F = (r[id] || []).filter(f => t(f[o.n]) || t(f[o.det]) || (id === 'equipos' && (f._i || t(f.tipo))));
+      if (id === 'camaras') {
+        /* Más de 8 cámaras en un grabador se dibujan como un solo grupo. */
+        const g = new Map(); F.forEach(f => { const k = igual(sinPuerto(f.con)); g.set(k, [...(g.get(k) || []), f]); });
+        g.forEach((v, k) => { if (v.length > 8) { l.push({ k: 'camaras#' + k, tipo: 'camara', n: 'Cámaras', ip: '', det: '', cant: String(v.length), con: sinPuerto(v[0].con) }); F = F.filter(f => !v.includes(f)); } });
+      }
+      F.forEach(f => l.push({ k: id + '.' + clave(f), tipo: o.tipo ? o.tipo(f) : tipoDe(f), n: t(f[o.n]) || t(f.tipo) || t(f[o.det]), ip: t(f[o.ip]), det: t(f[o.n]) ? t(f[o.det]) : '', cant: '', con: sinPuerto(f[o.con]), todo: t(f[o.con]), cam: id === 'camaras' }));
     });
-    nuevos.forEach(([o, con]) => {
-      const une = (b, sug) => m.enlaces.push({ a: b.id, b: o.id, tipo: ['medidor', 'paneles', 'inversor', 'bateria', 'ups', 'tablero'].includes(o.tipo) ? 'Eléctrico' : 'Cobre', et: '', sug });
-      if (k(con)) { const b = m.nodos.find(x => x !== o && k(x.n) === k(con)); if (b && !m.enlaces.some(e => e.a === o.id && e.b === b.id)) une(b, false); return; }
-      const mio = TIPOS[o.tipo][1], energia = ['medidor', 'paneles', 'inversor', 'bateria', 'ups', 'tablero'];
-      const c = m.nodos.filter(x => x !== o && TIPOS[x.tipo][1] < mio && TIPOS[x.tipo][1] <= 4 && x.tipo !== 'rack' && energia.includes(x.tipo) === energia.includes(o.tipo)).sort((a, b) => TIPOS[b.tipo][1] - TIPOS[a.tipo][1])[0];
-      if (c) une(c, true);
-    });
-    return nuevos.length;
+    /* Grabador escrito en una cámara pero que no está en la lista de equipos. */
+    const ya = new Set(l.map(x => igual(x.n)));
+    l.filter(x => x.k.startsWith('camaras')).forEach(x => { const k = igual(x.con); if (k && !ya.has(k)) { ya.add(k); l.push({ k: 'grabador#' + k, tipo: 'nvr', n: x.con, ip: '', det: '', cant: '', con: '' }); } });
+    return l;
   }
-  return { esc, TIPOS, ENLACES, ordenar, interior, lienzo, svg, leyenda, traer, FUENTE };
+  const nombreDe = n => n.n || TIPOS[n.tipo][0];
+  /* Pone el mapa al día con las tablas. Conserva lo agregado a mano, las posiciones movidas y los datos de cada conexión.
+     n.k: fila de origen · n.ic: ícono elegido en el mapa · n.sin: sin conexión sugerida · e.au: conexión que viene de la tabla. */
+  function sincronizar(m, r, uid, clave) {
+    const antes = JSON.stringify([m.nodos, m.enlaces]), forma = () => JSON.stringify([m.nodos.map(n => n.id), m.enlaces.map(e => [e.a, e.b])]), f0 = forma();
+    const L = elementos(r, clave).filter(x => !m.oc.includes(x.k) && !(x.k.startsWith('grabador#') && m.nodos.some(n => !n.k && igual(n.n) === igual(x.n)))), claves = new Set(L.map(x => x.k)), nuevos = [];
+    m.nodos = m.nodos.filter(n => !n.k || claves.has(n.k));
+    L.forEach(x => {
+      let n = m.nodos.find(n => n.k === x.k) || m.nodos.find(n => !n.k && igual(n.n) && igual(n.n) === igual(x.n));
+      if (!n) { n = { id: uid(), x: 90, y: 60 }; m.nodos.push(n); nuevos.push(n); }
+      Object.assign(n, { k: x.k, tipo: n.ic || x.tipo, n: x.n, ip: x.ip, det: x.det, cant: x.cant }); x.nodo = n;
+    });
+    const ids = new Map(m.nodos.map(n => [n.id, n])), viejos = m.enlaces.filter(e => e.au);
+    m.enlaces = m.enlaces.filter(e => !e.au && ids.has(e.a) && ids.has(e.b));
+    const par = (a, b) => m.enlaces.find(e => (e.a === a.id && e.b === b.id) || (e.a === b.id && e.b === a.id));
+    const une = (x, p, sug) => {
+      const y = par(p, x.nodo); if (y) { if (!y.au) y.au = x.k; return; }
+      const v = viejos.find(e => e.au === x.k && e.a === p.id && e.b === x.nodo.id);
+      m.enlaces.push({ a: p.id, b: x.nodo.id, tipo: v?.tipo || (esEnergia(p.tipo) && esEnergia(x.nodo.tipo) ? 'Eléctrico' : 'Cobre'), et: v?.et || '', sug: sug && v?.sug !== false, au: x.k });
+    };
+    L.filter(x => x.con && !(x.k.includes('#') && x.nodo.sin)).forEach(x => { const h = c => m.nodos.find(n => n !== x.nodo && igual(nombreDe(n)) === igual(c)), p = (x.todo && h(x.todo)) || h(x.con); if (p) une(x, p, false); });
+    L.filter(x => !x.con && !x.nodo.sin).forEach(x => {
+      const n = x.nodo, niv = TIPOS[n.tipo][1];
+      if (m.enlaces.some(e => { return e.b === n.id ? TIPOS[ids.get(e.a).tipo][1] <= niv : e.a === n.id && TIPOS[ids.get(e.b).tipo][1] < niv; })) return;
+      const p = m.nodos.filter(o => { const v = TIPOS[o.tipo][1]; return o !== n && v < niv && (v <= 4 || (n.tipo === 'camara' && o.tipo === 'nvr')) && !['rack'].includes(o.tipo) && esEnergia(o.tipo) === esEnergia(n.tipo); }).sort((a, b) => TIPOS[b.tipo][1] - TIPOS[a.tipo][1])[0];
+      if (p) une(x, p, true);
+    });
+    if (forma() !== f0) {
+      if (!m.mano && !m.fondo) ordenar(m);
+      else nuevos.forEach(n => {
+        const e = m.enlaces.find(e => e.b === n.id), p = e && !nuevos.includes(ids.get(e.a)) ? ids.get(e.a) : null, otros = m.nodos.filter(o => o !== n && !(nuevos.includes(o) && nuevos.indexOf(o) > nuevos.indexOf(n)));
+        const y0 = p ? p.y + NIVEL : Math.max(60, ...otros.map(o => o.y)), x0 = p ? p.x : 90;
+        for (let i = 0; ; i++) { n.x = x0 + i % 12 * PASO; n.y = y0 + Math.floor(i / 12) * NIVEL; if (!otros.some(o => Math.abs(o.x - n.x) < 100 && Math.abs(o.y - n.y) < 90)) break; }
+      });
+      if (nuevos.length && m.nodos.length > 9) m.ancha = true;
+    }
+    return JSON.stringify([m.nodos, m.enlaces]) !== antes;
+  }
+  return { esc, TIPOS, INFO, ENLACES, ORIGEN, buscar, detectar, tipoDe, esEnergia, icono, elementos, sincronizar, ordenar, interior, lienzo, svg, leyenda, FUENTE };
 })();
