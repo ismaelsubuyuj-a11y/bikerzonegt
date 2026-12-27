@@ -1,15 +1,23 @@
 /* Guardado local en IndexedDB (soporta fotos). Una base por usuario, más una
    base «del dispositivo» para quien no inicia sesión.
-   meta = { id, base: última revisión del servidor, sucio, borrado, env, subidas } */
+   meta = { id, base: última revisión del servidor, sucio, borrado, env, subidas }
+   indice = datos breves de cada informe, sin imágenes: la lista se abre sin leer las fotos.
+   Si lleva «nube», el informe existe en la cuenta (en esa revisión) y aún no se ha descargado. */
 window.ALMACEN = (function () {
   const NOMBRE = 'informes-conectate', abiertas = new Map();
+  const breve = ({ id, numero, titulo, proyecto, estado, fecha, mod, tipo, tecnico, cliente }) => ({ id, numero, titulo, proyecto, estado, fecha, mod, tipo, tecnico, cliente: { empresa: cliente?.empresa || '' } });
+  const pide = (q, fn) => { q.onsuccess = () => fn(q.result); };
   const nombre = uid => NOMBRE + (uid ? '-' + uid : '');
   function abrir(uid) {
     const n = nombre(uid);
     if (!abiertas.has(n)) {
       const p = new Promise((ok, mal) => {
-        const q = indexedDB.open(n, 2);
-        q.onupgradeneeded = () => ['informes', 'meta'].forEach(s => { if (!q.result.objectStoreNames.contains(s)) q.result.createObjectStore(s, { keyPath: 'id' }); });
+        const q = indexedDB.open(n, 3);
+        q.onupgradeneeded = () => {
+          const nuevo = !q.result.objectStoreNames.contains('indice');
+          ['informes', 'meta', 'indice'].forEach(s => { if (!q.result.objectStoreNames.contains(s)) q.result.createObjectStore(s, { keyPath: 'id' }); });
+          if (nuevo) { const x = q.transaction.objectStore('indice'); pide(q.transaction.objectStore('informes').openCursor(), c => { if (c) { x.put(breve(c.value)); c.continue(); } }); }
+        };
         q.onsuccess = () => { q.result.onversionchange = () => { q.result.close(); abiertas.delete(n); }; ok(q.result); };
         q.onerror = () => mal(q.error);
       });
@@ -17,28 +25,34 @@ window.ALMACEN = (function () {
     }
     return abiertas.get(n);
   }
-  /* fn(informes, meta, salida) corre dentro de una sola transacción. */
+  /* fn(informes, meta, salida, indice) corre dentro de una sola transacción. */
   async function tx(uid, modo, fn) {
     const d = await abrir(uid);
     return new Promise((ok, mal) => {
-      const t = d.transaction(['informes', 'meta'], modo), sal = {};
+      const t = d.transaction(['informes', 'meta', 'indice'], modo), sal = {};
       t.oncomplete = () => ok(sal.v); t.onerror = t.onabort = () => mal(t.error);
-      fn(t.objectStore('informes'), t.objectStore('meta'), v => { sal.v = v; });
+      fn(t.objectStore('informes'), t.objectStore('meta'), v => { sal.v = v; }, t.objectStore('indice'));
     });
   }
-  const pide = (q, fn) => { q.onsuccess = () => fn(q.result); };
   const de = uid => ({
     lista: () => tx(uid, 'readonly', (i, m, r) => pide(i.getAll(), r)),
-    /* Lista sin imágenes: con muchas fotos, cargar todo agotaría la memoria del teléfono. */
-    indice: () => tx(uid, 'readonly', (i, m, r) => { const l = []; pide(i.openCursor(), c => { if (!c) return r(l); const { fotos, mapas, firmas, ...x } = c.value; l.push(x); c.continue(); }); }),
+    indice: () => tx(uid, 'readonly', (i, m, r, x) => pide(x.getAll(), r)),
     leer: id => tx(uid, 'readonly', (i, m, r) => pide(i.get(id), r)),
     metas: () => tx(uid, 'readonly', (i, m, r) => pide(m.getAll(), r)),
-    guardar: x => tx(uid, 'readwrite', (i, m) => { i.put(x); pide(m.get(x.id), y => m.put({ ...(y || { id: x.id, base: null }), sucio: true, borrado: false })); }),
-    borrar: id => tx(uid, 'readwrite', (i, m) => { i.delete(id); pide(m.get(id), y => { if (y && (y.base !== null || y.env)) m.put({ ...y, sucio: true, borrado: true }); else m.delete(id); }); }),
+    guardar: r => tx(uid, 'readwrite', (i, m, s, x) => pide(x.get(r.id), e => { i.put(r); x.put(breve(r)); pide(m.get(r.id), y => m.put({ ...(y || { id: r.id, base: e?.nube ?? null }), sucio: true, borrado: false })); })),
+    borrar: id => tx(uid, 'readwrite', (i, m, s, x) => pide(x.get(id), e => { i.delete(id); x.delete(id); pide(m.get(id), y => {
+      if (y ? y.base !== null || y.env : e?.nube) m.put({ ...(y || { id, base: e.nube }), sucio: true, borrado: true }); else m.delete(id);
+    }); })),
+    /* Anota lo que hay en la cuenta y todavía no está en este equipo. */
+    registrar: filas => tx(uid, 'readwrite', (i, m, s, x) => pide(m.getAllKeys(), k => pide(x.getAll(), l => {
+      const ya = new Set(k), hay = new Set(filas.filter(f => !f.eliminado).map(f => f.id));
+      l.forEach(e => { if (e.nube && !hay.has(e.id)) x.delete(e.id); });
+      filas.forEach(f => { if (!f.eliminado && !ya.has(f.id)) x.put({ ...breve(f), nube: f.rev }); });
+    }))),
     /* Uso de la sincronización. fn recibe (informe, meta) y devuelve { informe?, meta? }; null elimina. */
-    ajustar: (id, fn) => tx(uid, 'readwrite', (i, m) => pide(i.get(id), x => pide(m.get(id), y => {
+    ajustar: (id, fn) => tx(uid, 'readwrite', (i, m, s, z) => pide(i.get(id), x => pide(m.get(id), y => {
       const c = fn(x, y) || {};
-      if (c.informe === null) i.delete(id); else if (c.informe) i.put(c.informe);
+      if (c.informe === null) { i.delete(id); z.delete(id); } else if (c.informe) { i.put(c.informe); z.put(breve(c.informe)); }
       if (c.meta === null) m.delete(id); else if (c.meta) m.put(c.meta);
     })))
   });

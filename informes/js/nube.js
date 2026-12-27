@@ -45,27 +45,33 @@ window.NUBE = (function () {
     }
     return { datos: x, subidas: [...subidas] };
   }
+  /* Varias descargas a la vez, con un tope. */
+  const enLotes = (l, n, fn) => { let i = 0; const sigue = async () => { while (i < l.length) await fn(l[i++]); }; return Promise.all(Array.from({ length: Math.min(n, l.length) }, sigue)); };
   async function reunir(id, x) {
     const subidas = new Set();
-    for (const [o, k] of imagenes(x)) {
-      const n = /^nube:([a-f0-9]{64}\.(jpg|png|webp))$/.exec(o[k])?.[1]; if (!n) continue;
+    await enLotes([...imagenes(x)], 6, async ([o, k]) => {
+      const n = /^nube:([a-f0-9]{64}\.(jpg|png|webp))$/.exec(o[k])?.[1]; if (!n) return;
       const { data, error } = await sb.storage.from(BUCKET).download(`${uid()}/${id}/${n}`); if (error) throw error;
       const tipo = Object.keys(EXT).find(t => EXT[t] === n.split('.')[1]);
       o[k] = await aDataUrl(new Blob([data], { type: tipo })); subidas.add(n);
-    }
+    });
     return { informe: { ...x, id }, subidas: [...subidas] };
   }
 
   /* ---- Sincronización ---- */
   const datosDe = async q => { const { data, error } = await q; if (error) throw error; return data; };
-  async function bajar(A, id) {
+  const bajando = new Map(), viejos = new Set(); let leido = null, inicio = false;
+  /* Si ya se está descargando, quien lo pida espera la misma descarga. */
+  function bajar(A, id) { if (!bajando.has(id)) bajando.set(id, descargar(A, id).finally(() => bajando.delete(id))); return bajando.get(id); }
+  async function descargar(A, id) {
     const f = await datosDe(sb.from('informes').select('datos,rev,eliminado').eq('id', id).single());
     const n = f.eliminado ? null : await reunir(id, f.datos);
     if (abierto() === id) return;
     await A.ajustar(id, (x, m) => {
-      if (m?.sucio) return;
+      if (m && (m.sucio || m.base > f.rev)) return;
       return n ? { informe: n.informe, meta: { id, base: f.rev, sucio: false, borrado: false, subidas: n.subidas } } : { informe: null, meta: null };
     });
+    viejos.delete(id); aviso('datos');
   }
   /* Otro equipo cambió el mismo informe: lo de aquí pasa a ser una copia aparte. */
   async function bifurcar(A, id) {
@@ -116,13 +122,22 @@ window.NUBE = (function () {
   async function vuelta() {
     const A = ALMACEN.de(uid()); let fallo = null;
     const intentar = async f => { try { await f(); } catch (e) { fallo = fallo || e; console.warn('sincronización', e); } };
-    await intentar(ajustes);
-    for (const m of await A.metas()) if (m.sucio && !fallo?.red) await intentar(() => subir(A, m));
+    const aj = intentar(ajustes); let rem = null; const quitados = new Set();
+    /* Primero la lista, que pesa poco; las fotos vienen después. */
     await intentar(async () => {
-      const rem = []; for (let i = 0; ; i += 500) { const p = await datosDe(sb.from('informes').select('id,rev,eliminado').order('id').range(i, i + 499)); rem.push(...p); if (p.length < 500) break; }
+      const l = []; for (let i = 0; ; i += 500) { const p = await datosDe(sb.from('informes').select('id,rev,eliminado,numero,cliente,estado,titulo:datos->>titulo,proyecto:datos->>proyecto,fecha:datos->>fecha,tipo:datos->>tipo,tecnico:datos->>tecnico,mod:datos->mod').order('id').range(i, i + 499)); l.push(...p); if (p.length < 500) break; }
+      await A.registrar(l.map(f => ({ ...f, cliente: { empresa: f.cliente } })));
       const loc = new Map((await A.metas()).map(m => [m.id, m]));
-      for (const f of rem) { const m = loc.get(f.id); if (m ? !m.sucio && m.base !== f.rev : !f.eliminado) await intentar(() => bajar(A, f.id)); }
+      viejos.clear(); l.forEach(f => { const m = loc.get(f.id); if (m && !m.sucio && m.base < f.rev) viejos.add(f.id); });
+      rem = l; leido = uid(); aviso('datos');
     });
+    for (const m of await A.metas()) if (m.sucio) { if (m.borrado) quitados.add(m.id); await intentar(() => subir(A, m)); }
+    if (rem) await intentar(async () => {
+      const loc = new Map((await A.metas()).map(m => [m.id, m]));
+      const l = rem.filter(f => { const m = loc.get(f.id); return m ? !m.sucio && m.base < f.rev : !f.eliminado && !quitados.has(f.id); }).sort((a, b) => (+b.mod || 0) - (+a.mod || 0));
+      await enLotes(l, 3, f => intentar(() => bajar(A, f.id)));
+    });
+    await aj;
     return fallo;
   }
   function mensaje(e) {
@@ -137,7 +152,7 @@ window.NUBE = (function () {
     if (corriendo) { otra = true; return corriendo; }
     corriendo = (async () => {
       do {
-        otra = false; poner('Guardando…');
+        otra = false; poner(leido === uid() ? 'Guardando…' : 'Actualizando…');
         const f = navigator.locks ? await navigator.locks.request('informes-sync', vuelta) : await vuelta();
         if (f) { poner(mensaje(f), true); tiempo = setTimeout(sincronizar, 60000); } else poner('Guardado');
       } while (otra && listo());
@@ -161,7 +176,12 @@ window.NUBE = (function () {
         setTimeout(() => { if (ev === 'PASSWORD_RECOVERY') aviso('clave'); else if (antes !== uid()) aviso('sesion'); });
       });
       try { sesion = (await sb.auth.getSession()).data.session; } catch (e) { console.warn(e); }
+      inicio = true;
     },
+    /* ¿Ya se sabe qué informes hay en la cuenta? */
+    leida: () => leido === cuenta() || (inicio && !uid()),
+    vieja: id => viejos.has(id),
+    traer: id => listo() ? bajar(ALMACEN.de(uid()), id) : Promise.reject(new Error('sin sesión')),
     entrar: async (email, password) => { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (!error) sesion = data.session; return err(error); },
     google: async () => err((await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: dir() } })).error),
     recuperar: async e => err((await sb.auth.resetPasswordForEmail(e, { redirectTo: dir() })).error),
