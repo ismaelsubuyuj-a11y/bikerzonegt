@@ -1,4 +1,6 @@
 (function () {
+  /* Nadie debe poder mostrar la plataforma dentro de otra página para engañar al usuario. */
+  if (top !== self) { document.body.textContent = 'Abre esta página directamente en conectategt.online/informes'; return; }
   const { CLASIF, IVA, FOTO, SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
   const $ = s => document.querySelector(s), vista = $('#vista'), barra = $('#barra');
   let mi = 0, ms = null, uniendo = false;
@@ -70,7 +72,8 @@
 
   /* ---------- Pantallas ---------- */
   const TIT = 'Informes técnicos · Conéctate';
-  const logo = () => `<button class="marca" data-a="inicio" aria-label="Ir al inicio"><img src="${window.LOGO}" alt="Conéctate"><b>Informes técnicos</b></button>`;
+  const SALIR = '<button class="btn salir" data-a="salir" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg><span>Cerrar sesión</span></button>';
+  const logo = () => `<button class="marca" data-a="inicio" title="Ir al inicio"><img src="${window.LOGO}" alt="Conéctate" width="107" height="38"><b>Informes técnicos</b></button>`;
   function pintarPortada() {
     if (modo === 'portada' && $('.inicio')) return;
     pant++; modo = 'portada'; R = null; document.title = TIT;
@@ -100,7 +103,7 @@
     const [l, s] = await leerLista();
     if (mia !== pant) return;
     listado = l;
-    barra.innerHTML = logo() + `<button class="btn cta" data-a="cuenta">${CUENTA.avatar()}Mi cuenta</button>`;
+    barra.innerHTML = logo() + `<div class="acc"><button class="btn cta" data-a="cuenta">${CUENTA.avatar()}Mi cuenta</button>${SALIR}</div>`;
     vista.innerHTML = `<div class="cont">
       <h1>¿Qué informe vas a hacer?</h1>
       <div class="plant">${Object.entries(PLANTILLAS).filter(([, p]) => !p.oculta).map(([k, p]) => `<button data-a="nuevo" data-v="${k}"><i>${PORTADA.icono(p.icono)}</i><b>${p.t}</b></button>`).join('')}</div>
@@ -146,7 +149,7 @@
   function pintarCuenta(e) {
     pant++; modo = 'cuenta'; barra.innerHTML = logo();
     const u = NUBE.cuenta(); if (e === 'clave' || !u) return pintarAcceso(e === 'clave' ? 'clave' : 'entrar');
-    ALMACEN.usar(u);
+    ALMACEN.usar(u); barra.innerHTML = logo() + SALIR;
     vista.innerHTML = CUENTA.html();
     scrollTo(0, 0);
   }
@@ -202,7 +205,7 @@
   const PASOS = ['Datos', 'Trabajo', 'Cierre', 'Entregar'];
   function barraEditor() {
     const n = modo === 'ver' ? 4 : paso;
-    barra.innerHTML = logo() + `<ol class="paso-a-paso">${PASOS.map((p, i) => `<li ${i + 1 < n ? 'class="hecho"' : ''}><button data-a="paso" data-v="${i + 1}" ${i + 1 === n ? 'aria-current="step"' : ''}><i>${i + 1}</i>${p}</button></li>`).join('')}</ol><span id="guardado">${esc(textoGuardado())}</span>`;
+    barra.innerHTML = logo() + `<ol class="paso-a-paso">${PASOS.map((p, i) => `<li ${i + 1 < n ? 'class="hecho"' : ''}><button data-a="paso" data-v="${i + 1}" ${i + 1 === n ? 'aria-current="step"' : ''}><i>${i + 1}</i>${p}</button></li>`).join('')}</ol><div class="acc"><span id="guardado">${esc(textoGuardado())}</span>${NUBE.cuenta() ? SALIR : ''}</div>`;
   }
   const lasDe = p => p === 3 ? DATOS.CIERRE.map(def) : SECCIONES.filter(s => DATOS.pasoDe(s.id) === p);
   const lleno = t => /^Sin /.test(t) ? '' : 'ok';
@@ -234,7 +237,7 @@
     texto: s => `<div class="caja"><textarea data-k="${s.id}" rows="8" aria-label="${s.t}">${esc(R[s.id])}</textarea>${s.id === 'resumen' ? '<button class="btn" data-a="redactar">Escribirlo ahora para editarlo</button>' : ''}</div>`,
     normas: () => `<div class="caja checks">${[...new Set([...NORMAS, ...R.normas])].map(n => `<label><input type="checkbox" data-norma="${esc(n)}" ${R.normas.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}<div class="agrega"><input id="otraNorma" placeholder="Otra norma o especificación" aria-label="Otra norma"><button class="btn" data-a="norma">Agregar</button></div></div>`,
     tabla: s => `${s.gen ? `<details class="caja" ${R[s.id].length ? '' : 'open'}><summary>Crear varios a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="${s.gen.pre}"></label><label>Desde<input id="gDe" type="number" min="0" value="${R[s.id].length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="${s.gen.n}"></label><label>${s.cols.find(c => c.k === s.gen.sel).l}<select id="gSel">${opc(s.cols.find(c => c.k === s.gen.sel).op, s.gen.val)}</select></label><label>${s.gen.panL}<input id="gPan" placeholder="${s.gen.panP}"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear ${s.fila}s</button></details>` : ''}
-      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${s.id === 'equipos' ? '<th>Ícono</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : MAPA.ORIGEN[s.id]?.con === c.k ? (s.id === 'equipos' ? 140 : 190) : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${s.id === 'equipos' ? `<td class="ic" data-ic="${i}">${celdaIcono(i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${MAPA.ORIGEN[s.id]?.con === c.k ? celdaCon(s.id, i) : c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} ${c.k === 'pto' ? 'placeholder="Ej. 5"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}${s.id === 'equipos' ? '<button class="btn pri" data-a="masEquipo">Agregar equipo</button> <button class="btn" data-a="fila">Fila en blanco</button>' : `<button class="btn" data-a="fila">Agregar ${s.fila}</button>`}${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>${MAPA.ORIGEN[s.id] ? '<div id="vivo"></div>' : ''}`,
+      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${s.id === 'equipos' ? '<th>Ícono</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : MAPA.ORIGEN[s.id]?.con === c.k ? (s.id === 'equipos' ? 140 : 190) : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th><span class="oculto">Quitar</span></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${s.id === 'equipos' ? `<td class="ic" data-ic="${i}">${celdaIcono(i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${MAPA.ORIGEN[s.id]?.con === c.k ? celdaCon(s.id, i) : c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} ${c.k === 'pto' ? 'placeholder="Ej. 5"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}${s.id === 'equipos' ? '<button class="btn pri" data-a="masEquipo">Agregar equipo</button> <button class="btn" data-a="fila">Fila en blanco</button>' : `<button class="btn" data-a="fila">Agregar ${s.fila}</button>`}${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>${MAPA.ORIGEN[s.id] ? '<div id="vivo"></div>' : ''}`,
     configs: () => `<div class="caja"><label class="chk"><input type="checkbox" data-claves ${R.ocultarClaves ? 'checked' : ''}>Ocultar contraseñas en el informe</label><p class="nota">Reconoce los formatos más comunes (MikroTik, Cisco y similares). Revisa siempre la vista previa. El texto original sí se conserva en tu copia.</p></div>` + R.configs.map((c, i) => `<div class="caja"><div class="campos"><label>Equipo o tema<input data-o="configs.${i}.t" value="${esc(c.t)}" placeholder="Router principal: firewall"></label><label>Explicación para el cliente<input data-o="configs.${i}.nota" value="${esc(c.nota)}"></label><label class="ancho">Configuración<textarea class="mono" spellcheck="false" rows="9" data-o="configs.${i}.texto">${esc(c.texto)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="configs.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="configs">Agregar configuración</button>',
     hallazgos: () => R.hallazgos.map((h, i) => `<div class="caja"><div class="campos"><label>Prioridad<select data-o="hallazgos.${i}.sev">${opc(SEV, h.sev)}</select></label><label>Hallazgo<input data-o="hallazgos.${i}.t" value="${esc(h.t)}"></label><label class="ancho">Descripción<textarea rows="3" data-o="hallazgos.${i}.d">${esc(h.d)}</textarea></label><label class="ancho">Acción recomendada<textarea rows="2" data-o="hallazgos.${i}.rec">${esc(h.rec)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="hallazgos.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="hallazgos">Agregar hallazgo</button>',
     fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Las fotos que tomes en cada punto, cámara o equipo aparecen aquí solas. Toca una para verla o editarla.</p></div>${INFORME.galeria(R).map(g => `<div class="caja">${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="album">${g.l.map(({ f, n, et }) => { const i = R.fotos.indexOf(f); return `<div><button data-a="verFoto" data-v="${i}" aria-label="Ver foto ${n}"><img data-mini="${i}" alt=""></button>${et ? `<b>${esc(et)}</b>` : ''}<input data-o="fotos.${i}.pie" value="${esc(f.pie)}" placeholder="${et ? 'Comentario (opcional)' : 'Descripción'}" aria-label="Descripción de la foto ${n}"></div>`; }).join('')}</div></div>`).join('')}`,
@@ -407,7 +410,7 @@
     R[sec][i][o.con] = n.filter(Boolean).join(' / '); autoMapa(true); cambio();
     alSoltar(() => { if (!MAPA.ORIGEN[sec]) return; if (t.tagName === 'INPUT' && t.dataset.cb && t.isConnected) { const c = t.closest('td'); c.innerHTML = celdaCon(sec, i); } refrescarCon(document.activeElement); pintarVivo(); });
   }
-  function celdaIcono(i) { const t = MAPA.tipoDe(R.equipos[i]); return `<button class="ico" data-a="icono" data-v="${i}" title="${MAPA.TIPOS[t][0]}" aria-label="Cambiar ícono, fila ${i + 1}: ${MAPA.TIPOS[t][0]}">${MAPA.icono(t)}<span>${MAPA.TIPOS[t][0]}</span><u>Cambiar ícono</u></button>`; }
+  function celdaIcono(i) { const t = MAPA.tipoDe(R.equipos[i]); return `<button class="ico" data-a="icono" data-v="${i}" title="${MAPA.TIPOS[t][0]}" aria-label="${MAPA.TIPOS[t][0]} Cambiar ícono, fila ${i + 1}">${MAPA.icono(t)}<span>${MAPA.TIPOS[t][0]}</span> <u>Cambiar ícono</u></button>`; }
   function ponerIcono(f, id) { const a = MAPA.TIPOS[MAPA.tipoDe(f)][0]; if (!f.tipo.trim() || f.tipo === a) f.tipo = MAPA.TIPOS[id][0]; f._i = id; }
   /* Al cambiar el nombre de un equipo, lo que estaba conectado a él lo sigue. */
   function renombrar(a, b) {
@@ -584,10 +587,17 @@
     async google() { const b = $('.google'); b.disabled = true; let x; try { x = await NUBE.google(); } catch (e) { x = 'No hay conexión con el servidor.'; } if (x) { b.disabled = false; $('#err').textContent = x; } },
     olvido() { pintarAcceso('olvido', $('[name=e]')?.value.trim()); },
     verClave(_, b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); },
-    async salir() {
-      await NUBE.sincronizar(); const n = await NUBE.pendientes(), u = ALMACEN.uid;
-      if (n && !confirm(`Hay ${n} cambio(s) sin subir. Si cierras sesión ahora, se perderán. ¿Cerrar de todos modos?`)) return;
-      await NUBE.salir(); if (u) await ALMACEN.vaciar(u);  await pintarLista();
+    async salir(_, b) {
+      if (b.disabled) return; b.disabled = true;
+      try {
+        if (!await asegurar()) return;
+        if (await NUBE.pendientes()) aviso('Subiendo tus últimos cambios…');
+        const n = await NUBE.subirYa(15000);
+        if (n && !confirm(`Hay ${n} cambio(s) sin subir. Si cierras sesión ahora, se perderán. ¿Cerrar de todos modos?`)) return;
+        const u = ALMACEN.uid; R = null; clearTimeout(reloj); reloj = null;
+        await NUBE.salir(); if (u) await ALMACEN.vaciar(u);
+        await pintarLista(); scrollTo(0, 0); aviso('Sesión cerrada');
+      } finally { b.disabled = false; }
     },
     async mover() {
       const D = ALMACEN.de(null), ya = new Set((await ALMACEN.indice()).map(r => r.id)); let n = 0;
@@ -735,6 +745,15 @@
     autoMapa(true); cambio(); pintarSec();
   });
   navigator.storage?.persist?.();
+  /* Aviso de privacidad: informativo, porque solo se guarda lo necesario para funcionar. */
+  const AVISO = 'inf-privacidad', VIGENTE = '2026-12-27';
+  let visto = null; try { visto = localStorage.getItem(AVISO); } catch (e) {}
+  if (visto !== VIGENTE) {
+    const c = document.createElement('section'); c.id = 'privacidad'; c.setAttribute('aria-label', 'Aviso de privacidad y cookies');
+    c.innerHTML = '<p><b>Tu privacidad.</b> Guardamos solo lo necesario para mantener tu sesión y tus informes. Sin publicidad ni seguimiento. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad y cookies</a></p><button class="btn pri">Entendido</button>';
+    c.querySelector('button').onclick = () => { try { localStorage.setItem(AVISO, VIGENTE); } catch (e) {} c.remove(); };
+    document.body.insertBefore(c, $('#aviso'));
+  }
   const V = NUBE.vuelta; if (V.espera) pintarAcceso('espera'); else pintarLista();
   (async () => {
     await NUBE.iniciar(deNube, () => R?.id || null);

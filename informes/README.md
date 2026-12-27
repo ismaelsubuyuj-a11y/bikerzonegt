@@ -46,6 +46,7 @@ Al publicar cambios en `js/` o `css/`, aumenta el número `?v=` en `index.html` 
 - `js/app.js`: pantallas y edición. `js/portada.js`: presentación pública y pantallas de acceso. `js/envivo.js`: diagrama animado del inicio.
 - `js/almacen.js`: guardado local. El almacén `indice` tiene los datos breves de cada informe para mostrar la lista sin leer fotos.
 - `js/cuenta.js`: «Mi cuenta» (perfil, foto, empresa, contraseña, sesiones). La foto va al almacenamiento privado, carpeta `perfil`.
+- `privacidad.html`: aviso de privacidad y cookies. Si cambia algo importante, actualiza su fecha y `VIGENTE` en `js/app.js` para que el aviso vuelva a mostrarse.
 - `fonts/`: tipografía Inter (licencia OFL).
 - `js/nube.js`: cuenta y sincronización. `config.js`: URL y clave publicable. `supabase.sql`: tablas y permisos.
 - `css/informe.css`: diseño del PDF. `css/app.css`: diseño de la aplicación.

@@ -4,12 +4,14 @@
    indice = datos breves de cada informe, sin imágenes: la lista se abre sin leer las fotos.
    Si lleva «nube», el informe existe en la cuenta (en esa revisión) y aún no se ha descargado. */
 window.ALMACEN = (function () {
-  const NOMBRE = 'informes-conectate', abiertas = new Map();
+  const NOMBRE = 'informes-conectate', abiertas = new Map(), cerradas = new Set();
   const breve = ({ id, numero, titulo, proyecto, estado, fecha, mod, tipo, tecnico, cliente }) => ({ id, numero, titulo, proyecto, estado, fecha, mod, tipo, tecnico, cliente: { empresa: cliente?.empresa || '' } });
   const pide = (q, fn) => { q.onsuccess = () => fn(q.result); };
   const nombre = uid => NOMBRE + (uid ? '-' + uid : '');
   function abrir(uid) {
     const n = nombre(uid);
+    /* Tras cerrar sesión, un guardado rezagado no debe volver a crear la base. */
+    if (cerradas.has(n)) return Promise.reject(new Error('sesión cerrada'));
     if (!abiertas.has(n)) {
       const p = new Promise((ok, mal) => {
         const q = indexedDB.open(n, 3);
@@ -59,10 +61,10 @@ window.ALMACEN = (function () {
   let uid = null;
   const clave = () => 'inf-empresa' + (uid ? '-' + uid : '');
   return {
-    de, get uid() { return uid; }, usar(u) { uid = u || null; },
+    de, get uid() { return uid; }, usar(u) { uid = u || null; cerradas.delete(nombre(uid)); },
     lista: () => de(uid).lista(), indice: () => de(uid).indice(), leer: id => de(uid).leer(id), guardar: r => de(uid).guardar(r), borrar: id => de(uid).borrar(id),
     async vaciar(u) {
-      const n = nombre(u), d = await abrir(u); d.close(); abiertas.delete(n); ['inf-empresa-', 'inf-foto-', 'inf-emp-sucia-'].forEach(k => localStorage.removeItem(k + u));
+      const n = nombre(u), d = await abrir(u); cerradas.add(n); d.close(); abiertas.delete(n); uid = null; ['inf-empresa-', 'inf-foto-', 'inf-emp-sucia-'].forEach(k => localStorage.removeItem(k + u));
       await new Promise(ok => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => ok(); });
     },
     empresa() { try { return { ...DATOS.EMPRESA, ...JSON.parse(localStorage.getItem(clave()) || localStorage.getItem('inf-empresa') || '{}') }; } catch (e) { return { ...DATOS.EMPRESA }; } },

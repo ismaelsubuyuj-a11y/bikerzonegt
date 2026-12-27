@@ -45,8 +45,10 @@ window.NUBE = (function () {
     }
     return { datos: x, subidas: [...subidas] };
   }
+  /* Al cerrar sesión, lo que siga en camino no debe volver a escribir datos en el equipo. */
+  let corte = false; const sigueVivo = () => { if (corte) throw new Error('sesión cerrada'); };
   /* Varias descargas a la vez, con un tope. */
-  const enLotes = (l, n, fn) => { let i = 0; const sigue = async () => { while (i < l.length) await fn(l[i++]); }; return Promise.all(Array.from({ length: Math.min(n, l.length) }, sigue)); };
+  const enLotes = (l, n, fn) => { let i = 0; const sigue = async () => { while (i < l.length) { sigueVivo(); await fn(l[i++]); } }; return Promise.all(Array.from({ length: Math.min(n, l.length) }, sigue)); };
   async function reunir(id, x) {
     const subidas = new Set();
     await enLotes([...imagenes(x)], 6, async ([o, k]) => {
@@ -67,6 +69,7 @@ window.NUBE = (function () {
     const f = await datosDe(sb.from('informes').select('datos,rev,eliminado').eq('id', id).single());
     const n = f.eliminado ? null : await reunir(id, f.datos);
     if (abierto() === id) return;
+    sigueVivo();
     await A.ajustar(id, (x, m) => {
       if (m && (m.sucio || m.base > f.rev)) return;
       return n ? { informe: n.informe, meta: { id, base: f.rev, sucio: false, borrado: false, subidas: n.subidas } } : { informe: null, meta: null };
@@ -130,21 +133,22 @@ window.NUBE = (function () {
         if (error && !(String(error.statusCode) === '409' || /exists/i.test(error.message))) throw error;
       }
       await datosDe(sb.from('informes_ajustes').upsert({ user_id: uid(), empresa: x, updated_at: new Date().toISOString() }).select('user_id'));
+      sigueVivo();
       if (localStorage.getItem(k) !== marca) { otra = true; return; }
       localStorage.removeItem(k); ALMACEN.guardarEmpresa(x);
       if (m.perfil) { const v = (await datosDe(S.list(carpeta, { limit: 100 }))).filter(o => o.name !== x.perfil.foto); if (v.length) await datosDe(S.remove(v.map(o => `${carpeta}/${o.name}`))); }
-    } else if (rem) ALMACEN.guardarEmpresa(rem);
+    } else { sigueVivo(); if (rem) ALMACEN.guardarEmpresa(rem); }
     const n = ALMACEN.perfil().foto;
     if (!n) localStorage.removeItem(kFoto());
     else if (fotoLocal().n !== n && /^[a-f0-9]{64}\.(jpg|png|webp)$/.test(n)) {
-      const { data, error } = await S.download(`${carpeta}/${n}`); if (error) throw error;
-      localStorage.setItem(kFoto(), JSON.stringify({ n, src: await aDataUrl(new Blob([data], { type: Object.keys(EXT).find(t => EXT[t] === n.split('.')[1]) })) }));
+      const { data, error } = await S.download(`${carpeta}/${n}`); if (error) throw error; const src = await aDataUrl(new Blob([data], { type: Object.keys(EXT).find(t => EXT[t] === n.split('.')[1]) })); sigueVivo();
+      localStorage.setItem(kFoto(), JSON.stringify({ n, src }));
     }
     aviso('perfil');
   }
   async function vuelta() {
     const A = ALMACEN.de(uid()); let fallo = null;
-    const intentar = async f => { try { await f(); } catch (e) { fallo = fallo || e; console.warn('sincronización', e); } };
+    const intentar = async f => { sigueVivo(); try { await f(); } catch (e) { fallo = fallo || e; console.warn('sincronización', e); } };
     const aj = intentar(ajustes); let rem = null; const quitados = new Set();
     /* Primero la lista, que pesa poco; las fotos vienen después. */
     await intentar(async () => {
@@ -177,6 +181,7 @@ window.NUBE = (function () {
       do {
         otra = false; poner(leido === uid() ? 'Guardando…' : 'Actualizando…');
         const f = navigator.locks ? await navigator.locks.request('informes-sync', vuelta) : await vuelta();
+        if (corte) break;
         if (f) { poner(mensaje(f), true); tiempo = setTimeout(sincronizar, 60000); } else poner('Guardado');
       } while (otra && listo());
     })().catch(e => { console.error(e); poner(mensaje(e), true); }).finally(() => { corriendo = null; aviso('datos'); });
@@ -210,7 +215,22 @@ window.NUBE = (function () {
     recuperar: async e => err((await sb.auth.resetPasswordForEmail(e, { redirectTo: dir() })).error),
     cambiarClave: async p => err((await sb.auth.updateUser({ password: p })).error),
     pendientes: async () => ALMACEN.uid ? (await ALMACEN.de(ALMACEN.uid).metas()).filter(m => m.sucio).length + (uid() && localStorage.getItem(kSucia()) ? 1 : 0) : 0,
-    async salir() { clearTimeout(tiempo); if (corriendo) await corriendo; try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { console.warn(e); } sesion = null; },
+    /* Sube lo pendiente sin esperar a las descargas. Devuelve cuántos cambios quedaron sin subir. */
+    async subirYa(ms) {
+      const fin = Date.now() + ms; let n = await this.pendientes(); if (!n || !listo()) return n;
+      let lista = false; sincronizar().finally(() => { lista = true; });
+      while (n && !lista && Date.now() < fin) { await new Promise(ok => setTimeout(ok, 150)); n = await this.pendientes(); }
+      return n;
+    },
+    /* La sesión se borra del equipo aunque no haya señal para avisarle al servidor. */
+    async salir() {
+      const espera = ms => new Promise(ok => setTimeout(ok, ms)), c = corriendo;
+      clearTimeout(tiempo); otra = false; corte = true;
+      await Promise.race([Promise.all([c, sb.auth.signOut({ scope: 'local' }).catch(e => console.warn(e))]), espera(2500)]);
+      Object.keys(localStorage).filter(k => k.startsWith('sb-' + new URL(C.url).hostname.split('.')[0] + '-auth-token')).forEach(k => localStorage.removeItem(k));
+      sesion = null; leido = null; viejos.clear(); estado = { t: '', mal: false };
+      Promise.resolve(c).finally(() => { corte = false; });
+    },
     empresaCambio(que = 'empresa') { if (uid()) anotar(que); pronto(); },
     foto: () => { const l = fotoLocal(); return l.n && l.n === ALMACEN.perfil().foto ? l.src : ''; },
     async ponerFoto(src) {
