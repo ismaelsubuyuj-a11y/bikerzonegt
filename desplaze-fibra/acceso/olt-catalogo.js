@@ -1,4 +1,4 @@
-/* Catálogo de referencia de OLT del mercado y perfiles de ONT.
+/* Catálogo de referencia de OLT del mercado.
    Valores típicos de referencia: confirme siempre con la hoja técnica del fabricante antes de diseñar. */
 const CATALOGO_OLT = [
   /* VSOL: modelos vigentes según su catálogo público. Número de puertos y tecnología según el fabricante.
@@ -23,12 +23,4 @@ const CATALOGO_OLT = [
   {id: "gen-gpon-8", nombre: "Genérica GPON 8 PON", tecnologia: "GPON", puertosPON: 8, txDbm: 3.0},
   {id: "gen-xgs-16", nombre: "Genérica XGS-PON 16 PON", tecnologia: "XGS-PON", puertosPON: 16, txDbm: 4.0}
 ];
-
-const PERFIL_ONT = {
-  "B+": {nombre: "GPON clase B+ (−27 dBm)", sensDbm: -27},
-  "C+": {nombre: "GPON clase C+ (−28 dBm)", sensDbm: -28},
-  "XGS": {nombre: "XGS-PON (−28 dBm)", sensDbm: -28}
-};
-
-/* Pérdida típica de inserción de splitters PLC */
-const SPLITTER_DB = {"1x2": 3.5, "1x4": 7.0, "1x8": 10.5, "1x16": 13.5, "1x32": 16.5};
+/* Sensibilidad de la ONT y pérdida de divisores: RED.ONT y RED.DIV_DB en js/red.js. */
