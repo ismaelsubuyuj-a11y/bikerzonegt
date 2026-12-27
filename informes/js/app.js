@@ -43,7 +43,7 @@
     r.mapas = arr(x.mapas).map(m => {
       const xy = v => Math.min(20000, Math.max(0, Math.round(+v) || 60)), fo = m.fondo && img(m.fondo.src) && +m.fondo.w > 0 && +m.fondo.h > 0;
       const nodos = arr(m.nodos).map(n => ({ id: s(n.id), tipo: Object.hasOwn(MAPA.TIPOS, n.tipo) ? n.tipo : 'otro', n: s(n.n), ip: s(n.ip), det: s(n.det), cant: s(n.cant), x: xy(n.x), y: xy(n.y), ...(s(n.k) && { k: s(n.k) }), ...(Object.hasOwn(MAPA.TIPOS, s(n.ic)) && { ic: n.ic }), ...(n.sin === true && { sin: true }) })), ids = new Set(nodos.map(n => n.id));
-      return { t: s(m.t), nota: s(m.nota), ancha: !!m.ancha, auto: m.auto === true, mano: m.mano === true, oc: Array.isArray(m.oc) ? m.oc.map(s) : [], fondo: fo ? { src: m.fondo.src, w: +m.fondo.w, h: +m.fondo.h } : null, nodos, enlaces: arr(m.enlaces).filter(e => ids.has(e.a) && ids.has(e.b)).map(e => ({ a: e.a, b: e.b, tipo: Object.hasOwn(MAPA.ENLACES, e.tipo) ? e.tipo : 'Cobre', et: s(e.et), sug: !!e.sug, ...(s(e.au) && { au: s(e.au) }) })) };
+      return { t: s(m.t), nota: s(m.nota), ancha: !!m.ancha, auto: m.auto === true, mano: m.mano === true, oc: Array.isArray(m.oc) ? m.oc.map(s) : [], fondo: fo ? { src: m.fondo.src, w: +m.fondo.w, h: +m.fondo.h } : null, nodos, enlaces: arr(m.enlaces).filter(e => ids.has(e.a) && ids.has(e.b)).map(e => ({ a: e.a, b: e.b, tipo: Object.hasOwn(MAPA.ENLACES, e.tipo) ? e.tipo : 'Cobre', et: s(e.et), sug: !!e.sug, ...(s(e.au) && { au: s(e.au) }), ...(e.pt === true && { pt: true }) })) };
     });
     r.ocultarClaves = x.ocultarClaves !== false; r.autoMapa = x.autoMapa !== false;
     ['tecnico', 'cliente', 'visto'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img) }; });
@@ -72,9 +72,10 @@
   const TIT = 'Informes técnicos · Conéctate';
   const logo = () => `<button class="marca" data-a="inicio" aria-label="Ir al inicio"><img src="${window.LOGO}" alt="Conéctate"><b>Informes técnicos</b></button>`;
   function pintarPortada() {
+    if (modo === 'portada' && $('.inicio')) return;
     pant++; modo = 'portada'; R = null; document.title = TIT;
     barra.innerHTML = logo() + '<button class="btn pri" data-a="cuenta">Iniciar sesión</button>';
-    vista.innerHTML = PORTADA.html(normalizar);
+    vista.innerHTML = PORTADA.html(normalizar); PORTADA.animar();
   }
   /* Sin cuenta no hay informes: se muestra la presentación. */
   async function pintarLista() {
@@ -104,23 +105,31 @@
   }
 
   /* ---------- Cuenta ---------- */
+  function pintarAcceso(v, correo, error) {
+    pant++; modo = 'cuenta'; barra.innerHTML = logo();
+    vista.innerHTML = PORTADA.acceso(v, correo, error); PORTADA.animar(); scrollTo(0, 0);
+    const i = [...vista.querySelectorAll('input')].find(x => !x.value); if (i && matchMedia('(pointer:fine)').matches) i.focus();
+  }
   function pintarCuenta(e) {
     pant++; modo = 'cuenta'; barra.innerHTML = logo();
-    const u = NUBE.cuenta(); if (u) ALMACEN.usar(u);
+    const u = NUBE.cuenta(); if (e === 'clave' || !u) return pintarAcceso(e === 'clave' ? 'clave' : 'entrar');
+    ALMACEN.usar(u);
     const em = ALMACEN.empresa(), c = (k, l) => `<label>${l}<input data-e="${k}" value="${esc(em[k])}"></label>`;
-    vista.innerHTML = `<div class="cont angosto">` + (e === 'clave' ? `<h1>Nueva contraseña</h1><form class="caja uno" data-form="clave"><label>Contraseña nueva<input type="password" name="p" minlength="8" autocomplete="new-password" required></label><button class="btn pri">Guardar contraseña</button></form>`
-      : u ? `<h1>Mi cuenta</h1><p class="nota">${esc(NUBE.correo())}</p>
+    vista.innerHTML = `<div class="cont angosto"><h1>Mi cuenta</h1><p class="nota">${esc(NUBE.correo())}</p>
         <div class="caja"><h3>Datos de mi empresa</h3><p class="nota">Salen en la portada de todos los informes.</p><div class="uno">${c('nombre', 'Nombre')}${c('nit', 'NIT')}${c('tel', 'Teléfono')}${c('email', 'Correo')}${c('web', 'Sitio web')}${c('dir', 'Dirección')}<button class="btn pri" data-a="guardarEmpresa">Guardar</button></div></div>
         <div class="caja"><h3>Respaldo</h3><p class="nota">Tus informes ya están en tu cuenta. Esto es una copia adicional en archivo.</p><div class="acc"><button class="btn" data-a="copiaTodo">Descargar todos</button><label class="btn">Importar<input type="file" id="imp" accept=".json,application/json" class="oculto"></label></div></div>
-        <button class="btn rojo" data-a="salir">Cerrar sesión</button>`
-      : `<h1>Iniciar sesión</h1><p class="nota">Usa la misma cuenta de SICAP.</p><form class="caja uno" data-form="entrar"><label>Correo<input type="email" name="e" autocomplete="username" autocapitalize="none" required></label><label>Contraseña<input type="password" name="p" autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="btn pri">Entrar</button><button type="button" class="btn" data-a="google">Continuar con Google</button><button type="button" class="enlace" data-a="recuperar">Olvidé mi contraseña</button></form><p class="nota">¿No tienes cuenta? <a href="${PORTADA.WA}" target="_blank" rel="noopener">Pídela por WhatsApp</a>.</p>`) + '</div>';
+        <button class="btn rojo" data-a="salir">Cerrar sesión</button></div>`;
     scrollTo(0, 0);
   }
+  /* «Otro» sin escribir nada: vuelve el selector con lo que tenía. */
+  document.addEventListener('focusout', e => { const t = e.target; if (t.matches?.('input[data-cb]') && !t.value.trim()) alSoltar(() => { if (t.isConnected) t.closest('td').innerHTML = celdaCon(sec, +t.dataset.cb); }); });
   document.addEventListener('submit', async e => {
-    e.preventDefault(); const f = e.target, b = f.querySelector('.btn.pri'), d = Object.fromEntries(new FormData(f)); b.disabled = true;
-    let x; try { x = f.dataset.form === 'clave' ? await NUBE.cambiarClave(d.p) : await NUBE.entrar(d.e.trim(), d.p); } catch (y) { console.error(y); x = 'No hay conexión con el servidor.'; }
-    b.disabled = false;
-    if (x) { const q = f.querySelector('.error'); if (q) q.textContent = x; else aviso(x, true); return; }
+    e.preventDefault(); const f = e.target, k = f.dataset.form, b = f.querySelector('.btn.pri'), d = Object.fromEntries(new FormData(f)), t = b.textContent, q = f.querySelector('.error');
+    q.textContent = ''; b.disabled = true; b.textContent = { entrar: 'Entrando…', olvido: 'Enviando…', clave: 'Guardando…' }[k];
+    let x; try { x = k === 'clave' ? await NUBE.cambiarClave(d.p) : k === 'olvido' ? await NUBE.recuperar(d.e.trim()) : await NUBE.entrar(d.e.trim(), d.p); } catch (y) { console.error(y); x = 'No hay conexión con el servidor.'; }
+    b.disabled = false; b.textContent = t;
+    if (x) { q.textContent = x; if (k !== 'olvido') $('#cl')?.select(); return; }
+    if (k === 'olvido') return pintarAcceso('enviado', d.e.trim());
     if (f.dataset.form === 'clave') aviso('Contraseña actualizada');
     await pintarLista(); NUBE.sincronizar();
   });
@@ -167,7 +176,7 @@
     texto: s => `<div class="caja"><textarea data-k="${s.id}" rows="8" aria-label="${s.t}">${esc(R[s.id])}</textarea>${s.id === 'resumen' ? '<button class="btn" data-a="redactar">Escribirlo ahora para editarlo</button>' : ''}</div>`,
     normas: () => `<div class="caja checks">${[...new Set([...NORMAS, ...R.normas])].map(n => `<label><input type="checkbox" data-norma="${esc(n)}" ${R.normas.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}<div class="agrega"><input id="otraNorma" placeholder="Otra norma o especificación" aria-label="Otra norma"><button class="btn" data-a="norma">Agregar</button></div></div>`,
     tabla: s => `${s.gen ? `<details class="caja" ${R[s.id].length ? '' : 'open'}><summary>Crear varios a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="${s.gen.pre}"></label><label>Desde<input id="gDe" type="number" min="0" value="${R[s.id].length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="${s.gen.n}"></label><label>${s.cols.find(c => c.k === s.gen.sel).l}<select id="gSel">${opc(s.cols.find(c => c.k === s.gen.sel).op, s.gen.val)}</select></label><label>${s.gen.panL}<input id="gPan" placeholder="${s.gen.panP}"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear ${s.fila}s</button></details>` : ''}
-      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${s.id === 'equipos' ? '<th>Ícono</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${s.id === 'equipos' ? `<td class="ic" data-ic="${i}">${celdaIcono(i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} ${MAPA.ORIGEN[s.id]?.con === c.k ? 'list="nombres" autocomplete="off"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}${s.id === 'equipos' ? '<button class="btn pri" data-a="masEquipo">Agregar equipo</button> <button class="btn" data-a="fila">Fila en blanco</button>' : `<button class="btn" data-a="fila">Agregar ${s.fila}</button>`}${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>${MAPA.ORIGEN[s.id] ? '<datalist id="nombres"></datalist><div id="vivo"></div>' : ''}`,
+      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${s.id === 'equipos' ? '<th>Ícono</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : MAPA.ORIGEN[s.id]?.con === c.k ? (s.id === 'equipos' ? 140 : 190) : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${s.id === 'equipos' ? `<td class="ic" data-ic="${i}">${celdaIcono(i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${MAPA.ORIGEN[s.id]?.con === c.k ? celdaCon(s.id, i) : c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} ${c.k === 'pto' ? 'placeholder="Ej. 5"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}${s.id === 'equipos' ? '<button class="btn pri" data-a="masEquipo">Agregar equipo</button> <button class="btn" data-a="fila">Fila en blanco</button>' : `<button class="btn" data-a="fila">Agregar ${s.fila}</button>`}${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>${MAPA.ORIGEN[s.id] ? '<div id="vivo"></div>' : ''}`,
     configs: () => `<div class="caja"><label class="chk"><input type="checkbox" data-claves ${R.ocultarClaves ? 'checked' : ''}>Ocultar contraseñas en el informe</label><p class="nota">Reconoce los formatos más comunes (MikroTik, Cisco y similares). Revisa siempre la vista previa. El texto original sí se conserva en tu copia.</p></div>` + R.configs.map((c, i) => `<div class="caja"><div class="campos"><label>Equipo o tema<input data-o="configs.${i}.t" value="${esc(c.t)}" placeholder="Router principal: firewall"></label><label>Explicación para el cliente<input data-o="configs.${i}.nota" value="${esc(c.nota)}"></label><label class="ancho">Configuración<textarea class="mono" spellcheck="false" rows="9" data-o="configs.${i}.texto">${esc(c.texto)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="configs.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="configs">Agregar configuración</button>',
     hallazgos: () => R.hallazgos.map((h, i) => `<div class="caja"><div class="campos"><label>Prioridad<select data-o="hallazgos.${i}.sev">${opc(SEV, h.sev)}</select></label><label>Hallazgo<input data-o="hallazgos.${i}.t" value="${esc(h.t)}"></label><label class="ancho">Descripción<textarea rows="3" data-o="hallazgos.${i}.d">${esc(h.d)}</textarea></label><label class="ancho">Acción recomendada<textarea rows="2" data-o="hallazgos.${i}.rec">${esc(h.rec)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="hallazgos.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="hallazgos">Agregar hallazgo</button>',
     fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Las fotos que tomes en cada punto, cámara o equipo aparecen aquí solas. Toca una para verla o editarla.</p></div>${INFORME.galeria(R).map(g => `<div class="caja">${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="album">${g.l.map(({ f, n, et }) => { const i = R.fotos.indexOf(f); return `<div><button data-a="verFoto" data-v="${i}" aria-label="Ver foto ${n}"><img data-mini="${i}" alt=""></button>${et ? `<b>${esc(et)}</b>` : ''}<input data-o="fotos.${i}.pie" value="${esc(f.pie)}" placeholder="${et ? 'Comentario (opcional)' : 'Descripción'}" aria-label="Descripción de la foto ${n}"></div>`; }).join('')}</div></div>`).join('')}`,
@@ -302,9 +311,43 @@
   const avisoSug = m => { const n = m.enlaces.filter(e => e.sug).length; return n ? `<div class="caja aviso-off">${n > 1 ? `Hay ${n} conexiones sugeridas` : 'Hay 1 conexión sugerida'} según el tipo de equipo. Revisa que coincidan con la instalación. <button class="btn s" data-a="confirmar">Están correctas</button></div>` : ''; };
   function pintarVivo() {
     const c = $('#vivo'); if (!c) return;
-    const m = R.mapas.find(x => x.auto), nom = $('#nombres'); if (nom) nom.innerHTML = [...new Set([...(m?.nodos || []).map(nombre), ...R.equipos.map(f => f.n.trim())])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
+    const m = R.mapas.find(x => x.auto);
     c.innerHTML = m?.nodos.length ? `<div class="caja"><div class="fila-m"><h3>Mapa de red</h3><button class="btn s" data-a="verMapa">Editar mapa</button></div>${avisoSug(m)}<div class="vivo">${MAPA.svg(m)}</div>${MAPA.leyenda(m)}</div>`
       : !m && MAPA.elementos(R, clave).length ? '<div class="caja"><button class="btn" data-a="mapaEquipos">Dibujar el mapa con estos equipos</button></div>' : '';
+  }
+  /* ---- «Conectado a»: selector con los equipos del informe ---- */
+  const INTERNET = MAPA.TIPOS.internet[0];
+  function destinos(s, i) {
+    const f = i === undefined ? null : R[s][i], o = MAPA.ORIGEN[s], yo = f ? f[o.n].trim().toLowerCase() : '', l = new Map(), pon = (n, d) => { n = String(n || '').trim(); const k = n.toLowerCase(); if (n && k !== yo && !l.has(k)) l.set(k, [n, d]); };
+    if (s === 'strings') R.inversores.forEach(x => pon(x.id, x.mod));
+    const E = R.equipos.filter(x => x !== f).map(x => [x.n.trim() || x.tipo.trim(), x.n.trim() ? x.tipo.trim() : '', MAPA.tipoDe(x)]); if (s === 'camaras') E.sort((a, b) => (b[2] === 'nvr') - (a[2] === 'nvr'));
+    E.forEach(x => pon(x[0], x[1]));
+    R.mapas.filter(m => m.auto).forEach(m => m.nodos.filter(n => !n.k || /^(grabador|externo)#/.test(n.k)).forEach(n => pon(nombre(n), '')));
+    if (s === 'equipos') pon(INTERNET, '');
+    return [...l.values()];
+  }
+  /* Separa «NVR1 / 3» en equipo y puerto, sin partir los nombres que llevan barra. */
+  function partirCon(s, i) {
+    const v = R[s][i][MAPA.ORIGEN[s].con].trim(); if (s === 'equipos' || destinos(s, i).some(d => d[0].toLowerCase() === v.toLowerCase())) return [v, ''];
+    const [a, ...b] = v.split('/'); return [a.trim(), b.join('/').trim()];
+  }
+  function opcCon(s, i, v) {
+    const l = destinos(s, i); if (v && !l.some(d => d[0].toLowerCase() === v.toLowerCase())) l.push([v, '']);
+    return `<option value="">${l.length ? 'Elegir…' : 'Sin equipos aún'}</option>${l.map(([n, d]) => `<option value="${esc(n)}" ${n.toLowerCase() === (v || '').toLowerCase() ? 'selected' : ''}>${esc(n)}${d ? ' · ' + esc(d) : ''}</option>`).join('')}<option value="__otro">Otro, escribir nombre…</option>`;
+  }
+  function celdaCon(s, i) {
+    const [v, p] = partirCon(s, i), sel = `<select data-cb="${i}" aria-label="Conectado a, fila ${i + 1}">${opcCon(s, i, v)}</select>`;
+    return s === 'equipos' ? sel : `<div class="conp">${sel}<input data-cp="${i}" value="${esc(p)}" placeholder="${s === 'camaras' ? 'Canal' : 'MPPT'}" aria-label="${s === 'camaras' ? 'Canal' : 'MPPT'}, fila ${i + 1}"></div>`;
+  }
+  const refrescarCon = menos => document.querySelectorAll('select[data-cb]').forEach(e => { const i = +e.dataset.cb; if (e !== menos && R[sec][i]) e.innerHTML = opcCon(sec, i, partirCon(sec, i)[0]); });
+  function cambiarCon(t) {
+    const i = +(t.dataset.cb ?? t.dataset.cp), o = MAPA.ORIGEN[sec], [a, b] = partirCon(sec, i);
+    if (t.value === '__otro' && t.dataset.cb) {
+      const x = document.createElement('input'); x.dataset.cb = i; x.placeholder = 'Nombre del equipo'; x.setAttribute('aria-label', `Conectado a, fila ${i + 1}`); t.replaceWith(x); x.focus(); return;
+    }
+    const n = t.dataset.cb !== undefined ? [t.value.trim(), b] : [a, t.value.trim()];
+    R[sec][i][o.con] = n.filter(Boolean).join(' / '); autoMapa(true); cambio();
+    alSoltar(() => { if (!MAPA.ORIGEN[sec]) return; if (t.tagName === 'INPUT' && t.dataset.cb && t.isConnected) { const c = t.closest('td'); c.innerHTML = celdaCon(sec, i); } refrescarCon(document.activeElement); pintarVivo(); });
   }
   function celdaIcono(i) { const t = MAPA.tipoDe(R.equipos[i]); return `<button class="ico" data-a="icono" data-v="${i}" title="${MAPA.TIPOS[t][0]}" aria-label="Cambiar ícono, fila ${i + 1}: ${MAPA.TIPOS[t][0]}">${MAPA.icono(t)}<span>${MAPA.TIPOS[t][0]}</span><u>Cambiar ícono</u></button>`; }
   function ponerIcono(f, id) { const a = MAPA.TIPOS[MAPA.tipoDe(f)][0]; if (!f.tipo.trim() || f.tipo === a) f.tipo = MAPA.TIPOS[id][0]; f._i = id; }
@@ -321,9 +364,14 @@
   ['pointerup', 'mouseup', 'pointercancel'].forEach(x => document.addEventListener(x, () => { abajo = false; if (luego) setTimeout(() => { const f = luego; luego = null; f?.(); }, 30); }, true));
   function trasCelda(t) {
     const [i, k] = t.dataset.t.split('.'), o = MAPA.ORIGEN[sec];
-    if (k === o.n) { renombrar(previo, t.value); document.querySelectorAll('[data-t]').forEach(e => { const [j, c] = e.dataset.t.split('.'); if (c === o.con && R[sec][j]) e.value = R[sec][j][c]; }); }
-    previo = t.value; autoMapa(true); cambio();
+    if (k === o.n) { renombrar(previo, t.value); }
+    previo = t.value; autoMapa(true); cambio(); if (k === o.n || k === 'tipo') refrescarCon();
     alSoltar(() => { if (sec !== 'equipos' && !MAPA.ORIGEN[sec]) return; pintarVivo(); const c = $(`[data-ic="${i}"]`); if (c && R?.equipos[i]) c.innerHTML = celdaIcono(+i); });
+  }
+  /* El puerto escrito en el mapa se anota también en la fila del equipo. */
+  function trasPuerto(t) {
+    const [, a, , k] = t.dataset.o.split('.'), m = R.mapas[a], e = m.enlaces[k], f = e?.au?.startsWith('equipos.') && filaDe({ k: e.au });
+    if (!f || !f.con.trim()) return; f.pto = t.value.trim().replace(/^puerto\s+(\d+)$/i, '$1'); e.pt = true; autoMapa(); cambio(); dibujar();
   }
   function trasNodo(t) {
     const [, a, , i, k] = t.dataset.o.split('.'), n = R.mapas[a].nodos[i], f = filaDe(n), c = f && MAPA.ORIGEN[n.k.split('.')[0]][k];
@@ -343,10 +391,11 @@
     }
     const pre = MAPA.INFO[id][2], num = R.equipos.reduce((a, f) => { const z = new RegExp('^' + pre + '-?(\\d+)$', 'i').exec(f.n.trim()); return z ? Math.max(a, +z[1]) : a; }, 0) + 1, nom = `${pre}-${String(num).padStart(2, '0')}`;
     if (!R.sec.includes('equipos')) R.sec.push('equipos');
-    const vacia = R.equipos.findIndex(f => !f._k && !f._i && def('equipos').cols.every(c => !f[c.k].trim())), f = { ...filaNueva(def('equipos')), n: nom, tipo: n, _i: id };
+    const vacia = R.equipos.findIndex(f => !f._k && !f._i && def('equipos').cols.every(c => !f[c.k].trim())), f = { ...filaNueva(def('equipos')), n: nom, tipo: n, con: $('#iCon')?.value || '', _i: id };
     if (vacia < 0) R.equipos.push(f); else R.equipos[vacia] = f;
     autoMapa(true); cambio(); return `${nom} agregado`;
   }
+  const opcPegar = v => `<option value="">Elegir después (se sugiere una conexión)</option>${destinos('equipos').map(([n, d]) => `<option value="${esc(n)}" ${n === v ? 'selected' : ''}>${esc(n)}${d ? ' · ' + esc(d) : ''}</option>`).join('')}`;
   function abrirIconos(tit, fn, varios) {
     let d = $('#iconos');
     if (!d) {
@@ -356,7 +405,7 @@
       d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'qi') { e.preventDefault(); if (e.target.value.trim()) d.querySelector('.rej button')?.click(); } });
     }
     elegir = { fn, varios }; d.setAttribute('aria-label', tit);
-    d.innerHTML = `<div class="i-cab"><div class="f-cab"><b>${esc(tit)}</b><button class="btn s ${varios ? 'pri' : ''}" data-a="cerrarIconos">${varios ? 'Listo' : 'Cancelar'}</button></div><input id="qi" type="search" placeholder="Buscar: switch, cámara, puerta, antena…" aria-label="Buscar ícono" autocomplete="off"><p class="cuantos" role="status"></p></div><div id="ri"></div>`;
+    d.innerHTML = `<div class="i-cab"><div class="f-cab"><b>${esc(tit)}</b><button class="btn s ${varios ? 'pri' : ''}" data-a="cerrarIconos">${varios ? 'Listo' : 'Cancelar'}</button></div><input id="qi" type="search" placeholder="Buscar: switch, cámara, puerta, antena…" aria-label="Buscar ícono" autocomplete="off">${varios && !(sec === 'mapas' && R.mapas[mi] && !R.mapas[mi].auto) ? `<label class="i-con">Conectar a<select id="iCon">${opcPegar('')}</select></label>` : ''}<p class="cuantos" role="status"></p></div><div id="ri"></div>`;
     pintarIconos(''); d.showModal(); if (matchMedia('(pointer:fine)').matches) $('#qi').focus(); else d.querySelector('.f-cab button').focus();
   }
   function pintarIconos(q) {
@@ -386,7 +435,7 @@
     const av = avisoSug(m);
     if (!n) { c.innerHTML = av + `<p class="nota">${m.nodos.length ? 'Toca un equipo del mapa para editarlo o conectarlo.' : 'Agrega el primer equipo.'}</p>`; return; }
     const en = m.enlaces.map((e, k) => [e, k]).filter(([e]) => e.a === ms || e.b === ms);
-    c.innerHTML = av + `<div class="caja"><h3>${esc(nombre(n))}</h3>${grupo ? '<p class="nota">Se arma con la tabla de cámaras.</p>' : ''}<button class="elegir" data-a="iconoNodo">${MAPA.icono(n.tipo)}<span>${MAPA.TIPOS[n.tipo][0]}</span><u>Cambiar ícono</u></button>${grupo ? '' : `<div class="campos tres"><label>Nombre<input data-o="${p}nodos.${i}.n" value="${esc(n.n)}"></label><label>IP<input data-o="${p}nodos.${i}.ip" value="${esc(n.ip)}"></label><label>Detalle<input data-o="${p}nodos.${i}.det" value="${esc(n.det)}" placeholder="Modelo o ubicación"></label><label>Cantidad<input data-o="${p}nodos.${i}.cant" value="${esc(n.cant)}" inputmode="numeric" placeholder="1" ${n.k ? 'disabled' : ''}></label></div>`}
+    c.innerHTML = av + `<div class="caja"><h3>${esc(nombre(n))}</h3>${grupo ? `<p class="nota">${n.k.startsWith('camaras') ? 'Se arma con la tabla de cámaras.' : 'Viene de la columna «Conectado a». Para editarlo, agrégalo como equipo con ese mismo nombre.'}</p>` : ''}<button class="elegir" data-a="iconoNodo">${MAPA.icono(n.tipo)}<span>${MAPA.TIPOS[n.tipo][0]}</span><u>Cambiar ícono</u></button>${grupo ? '' : `<div class="campos tres"><label>Nombre<input data-o="${p}nodos.${i}.n" value="${esc(n.n)}"></label><label>IP<input data-o="${p}nodos.${i}.ip" value="${esc(n.ip)}"></label><label>Detalle<input data-o="${p}nodos.${i}.det" value="${esc(n.det)}" placeholder="Modelo o ubicación"></label><label>Cantidad<input data-o="${p}nodos.${i}.cant" value="${esc(n.cant)}" inputmode="numeric" placeholder="1" ${n.k ? 'disabled' : ''}></label></div>`}
       <h3 class="sep">Conexiones</h3>${en.map(([e, k]) => `<div class="con"><b>${esc(nombre(m.nodos.find(x => x.id === (e.a === ms ? e.b : e.a))))}</b><select data-o="${p}enlaces.${k}.tipo" aria-label="Medio">${opc(Object.keys(MAPA.ENLACES), e.tipo)}</select><input data-o="${p}enlaces.${k}.et" value="${esc(e.et)}" placeholder="Puerto o velocidad" aria-label="Etiqueta"><button class="quitar" data-a="sinEnlace" data-v="${k}" aria-label="Quitar conexión">✕</button></div>`).join('') || '<p class="nota">Sin conexiones.</p>'}
       <div class="acc"><select id="mCon" aria-label="Conectar con">${m.nodos.filter(x => x.id !== ms && !en.some(([e]) => e.a === x.id || e.b === x.id)).map(x => `<option value="${esc(x.id)}">${esc(nombre(x))}${x.ip ? ' · ' + esc(x.ip) : ''}</option>`).join('')}</select><button class="btn" data-a="unir">Conectar</button><button class="btn" data-a="unirToque" aria-pressed="${uniendo}">${uniendo ? 'Toca el otro equipo…' : 'Conectar tocando'}</button><button class="btn rojo" data-a="sinNodo">Quitar del mapa</button></div></div>`;
   }
@@ -444,7 +493,7 @@
       sinEnlace(k) {
         const m = M(), e = m.enlaces.splice(+k, 1)[0], n = e.au && m.nodos.find(x => x.k === e.au);
         /* La conexión viene de la tabla: se borra también allí para que no vuelva a aparecer. */
-        if (n) { n.sin = true; const f = filaDe(n), c = MAPA.ORIGEN[n.k.split('.')[0]]?.con; if (f && c) f[c] = ''; }
+        if (n) { n.sin = true; const f = filaDe(n), c = MAPA.ORIGEN[n.k.split('.')[0]]?.con; if (f && c) { f[c] = ''; if ('pto' in f) f.pto = ''; } }
         autoMapa(); cambio(); dibujar(); fichaNodo();
       },
       sinNodo() { const m = M(), n = m.nodos.find(x => x.id === ms); if (n.k) { m.oc.push(n.k); aviso('Oculto en el mapa. Sigue en su tabla.'); } m.nodos = m.nodos.filter(n => n.id !== ms); m.enlaces = m.enlaces.filter(e => e.a !== ms && e.b !== ms); ms = null; cambio(); pintarSec(); },
@@ -474,8 +523,9 @@
   const A = {
     async inicio() { if (await asegurar()) { await pintarLista(); NUBE.sincronizar(); } },
     cuenta: () => pintarCuenta(),
-    async google() { const x = await NUBE.google(); if (x) aviso(x, true); },
-    async recuperar() { const c = $('[name=e]').value.trim(); if (!c) return aviso('Escribe primero tu correo.', true); const x = await NUBE.recuperar(c); aviso(x || 'Si el correo tiene cuenta, recibirás un enlace.', !!x); },
+    async google() { const b = $('.google'); b.disabled = true; let x; try { x = await NUBE.google(); } catch (e) { x = 'No hay conexión con el servidor.'; } if (x) { b.disabled = false; $('#err').textContent = x; } },
+    olvido() { pintarAcceso('olvido', $('[name=e]')?.value.trim()); },
+    verClave() { const i = $('#cl'), b = $('[data-a=verClave]'), v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); },
     async salir() {
       await NUBE.sincronizar(); const n = await NUBE.pendientes(), u = ALMACEN.uid;
       if (n && !confirm(`Hay ${n} cambio(s) sin subir. Si cierras sesión ahora, se perderán. ¿Cerrar de todos modos?`)) return;
@@ -529,7 +579,7 @@
     },
     ...ACC_FOTOS(),
     icono(i) { const f = R[sec][+i]; abrirIconos('Elige el ícono', id => { ponerIcono(f, id); autoMapa(true); cambio(); pintarSec(); }); },
-    masEquipo() { let n = 0; abrirIconos('Agregar equipos', id => { const t = agregarEquipo(id); n++; $('#iconos .cuantos').textContent = `${t}. ${n > 1 ? `Van ${n}.` : 'Puedes elegir otro.'}`; }, true); },
+    masEquipo() { let n = 0; abrirIconos('Agregar equipos', id => { const t = agregarEquipo(id); n++; $('#iconos .cuantos').textContent = `${t}. ${n > 1 ? `Van ${n}.` : 'Puedes elegir otro.'}`; const c = $('#iCon'); if (c) c.innerHTML = opcPegar(c.value); }, true); },
     ponIcono(id) { elegir.fn(id); if (!elegir.varios) $('#iconos').close(); },
     cerrarIconos() { $('#iconos').close(); },
     generar() {
@@ -579,7 +629,9 @@
     }
     if ('claves' in d) { R.ocultarClaves = t.checked; return cambio(); }
     if (t.id === 'fotos') return agregarFotos([...t.files], null);
+    if (d.cb !== undefined || d.cp !== undefined) return cambiarCon(t);
     if (d.t && MAPA.ORIGEN[sec]) return trasCelda(t);
+    if (d.o && /^mapas\.\d+\.enlaces\.\d+\.et$/.test(d.o)) return trasPuerto(t);
     if (d.o && /^mapas\.\d+\.nodos\./.test(d.o)) return trasNodo(t);
     if (d.foto) return agregarFotos([...t.files], R[sec][+d.foto]);
     if (t.id === 'otraFoto') return agregarFotos([...t.files], ver.fila);
@@ -614,10 +666,12 @@
     autoMapa(true); cambio(); pintarSec();
   });
   navigator.storage?.persist?.();
-  pintarLista();
+  const V = NUBE.vuelta; if (V.espera) pintarAcceso('espera'); else pintarLista();
   (async () => {
     await NUBE.iniciar(deNube, () => R?.id || null);
-    if (['lista', 'portada'].includes(modo)) await pintarLista();
+    if (V.error && !NUBE.uid()) pintarAcceso('entrar', '', V.error);
+    else if (V.espera && !NUBE.uid() && modo === 'cuenta') pintarAcceso('entrar', '', 'No se pudo confirmar tu cuenta. Intenta de nuevo.');
+    else if (['lista', 'portada'].includes(modo) || (V.espera && !$('[data-form=clave]') && $('.acceso'))) await pintarLista();
     NUBE.sincronizar();
   })();
 })();

@@ -4,6 +4,10 @@ window.NUBE = (function () {
   const C = window.CC || {}, BUCKET = 'informes';
   let sb = null, sesion = null, aviso = () => {}, abierto = () => null, corriendo = null, otra = false, tiempo;
   let estado = { t: '', mal: false };
+  /* Regreso desde Google o desde el correo: se lee antes de que Supabase limpie la dirección. */
+  const U = new URLSearchParams(location.hash.slice(1)), B = new URLSearchParams(location.search), falla = U.get('error_code') || U.get('error') || B.get('error_code') || B.get('error');
+  const vuelta0 = { espera: U.has('access_token') || (B.has('code') && !falla), error: !falla ? '' : /expired/.test(falla) ? 'El enlace venció o ya se usó. Pide uno nuevo.' : /access_denied/.test(falla) ? 'Se canceló el acceso. Intenta de nuevo.' : 'No se pudo confirmar tu cuenta. Intenta de nuevo.' };
+  if (falla) history.replaceState(null, '', location.pathname);
   try { if (C.url && C.key && window.supabase) sb = window.supabase.createClient(C.url, C.key); } catch (e) { console.error(e); }
   const poner = (t, mal) => { estado = { t, mal: !!mal }; aviso('estado'); };
   const uid = () => sesion?.user?.id || null;
@@ -148,7 +152,7 @@ window.NUBE = (function () {
   const ERR = [[/invalid login/i, 'Correo o contraseña incorrectos.'], [/not confirmed/i, 'Confirma tu correo antes de entrar.'], [/rate limit|too many/i, 'Demasiados intentos. Espera unos minutos.'], [/fetch|network/i, 'No hay conexión con el servidor.'], [/password/i, 'La contraseña no cumple los requisitos o es igual a la anterior.']];
   const err = e => e ? (ERR.find(x => x[0].test(e.message))?.[1] || 'No se pudo completar. Intenta de nuevo.') : null;
   return {
-    uid, cuenta, correo: () => sesion?.user?.email || '', estado: () => estado, sincronizar, pronto,
+    vuelta: vuelta0, uid, cuenta, correo: () => sesion?.user?.email || '', estado: () => estado, sincronizar, pronto,
     async iniciar(cb, cualAbierto) {
       aviso = cb; abierto = cualAbierto; if (!sb) return;
       sb.auth.onAuthStateChange((ev, s) => {

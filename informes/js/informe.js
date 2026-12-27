@@ -148,6 +148,10 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
       if (g) a.push(['mapas', `«${t}»: ${g} conexión(es) sugeridas sin confirmar.`]);
       if (u) a.push(['mapas', `«${t}»: ${u} equipo(s) sin conexión.`]);
     });
+    if (on('equipos')) {
+      const v = {}; filas(r, 'equipos').forEach(x => { const c = x.con.trim(), p = x.pto.trim(); if (c && p) { const k = `${c}, puerto ${p}`; (v[k.toLowerCase()] = v[k.toLowerCase()] || [k, []])[1].push(x.n || x.tipo || '?'); } });
+      const d = Object.values(v).filter(x => x[1].length > 1); if (d.length) a.push(['equipos', `Mismo puerto usado por varios equipos: ${d.slice(0, 3).map(x => `${x[0]} (${x[1].join(', ')})`).join('; ')}.`]);
+    }
     if (on('fotos')) { const n = galeria(r).filter(g => !g.id).flatMap(g => g.l).filter(x => !x.f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
     const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s));
     if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => s.corto || s.t).join(', ')}.`]);

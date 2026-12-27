@@ -43,7 +43,7 @@ Al publicar cambios en `js/` o `css/`, aumenta el número `?v=` en `index.html` 
 - `js/datos.js`: secciones, columnas, normas y plantillas. Es el archivo que se edita para personalizar.
 - `js/informe.js`: arma el documento, la revisión previa y la numeración de páginas.
 - `js/mapa.js`: orden automático, sincronización con las tablas y dibujo de los mapas. `js/iconos.js`: librería de íconos (Tabler Icons, licencia MIT).
-- `js/app.js`: pantallas y edición. `js/portada.js`: presentación pública.
+- `js/app.js`: pantallas y edición. `js/portada.js`: presentación pública y pantallas de acceso. `js/envivo.js`: diagrama animado del inicio.
 - `js/almacen.js`: guardado local.
 - `js/nube.js`: cuenta y sincronización. `config.js`: URL y clave publicable. `supabase.sql`: tablas y permisos.
 - `css/informe.css`: diseño del PDF. `css/app.css`: diseño de la aplicación.
