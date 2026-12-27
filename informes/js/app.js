@@ -100,7 +100,7 @@
     const [l, s] = await leerLista();
     if (mia !== pant) return;
     listado = l;
-    barra.innerHTML = logo() + `<button class="btn cta" data-a="cuenta"><i aria-hidden="true">${esc((ALMACEN.empresa().nombre || 'C').trim()[0].toUpperCase())}</i>Mi cuenta</button>`;
+    barra.innerHTML = logo() + `<button class="btn cta" data-a="cuenta">${CUENTA.avatar()}Mi cuenta</button>`;
     vista.innerHTML = `<div class="cont">
       <h1>¿Qué informe vas a hacer?</h1>
       <div class="plant">${Object.entries(PLANTILLAS).filter(([, p]) => !p.oculta).map(([k, p]) => `<button data-a="nuevo" data-v="${k}"><i>${PORTADA.icono(p.icono)}</i><b>${p.t}</b></button>`).join('')}</div>
@@ -147,17 +147,39 @@
     pant++; modo = 'cuenta'; barra.innerHTML = logo();
     const u = NUBE.cuenta(); if (e === 'clave' || !u) return pintarAcceso(e === 'clave' ? 'clave' : 'entrar');
     ALMACEN.usar(u);
-    const em = ALMACEN.empresa(), c = (k, l) => `<label>${l}<input data-e="${k}" value="${esc(em[k])}"></label>`;
-    vista.innerHTML = `<div class="cont angosto"><h1>Mi cuenta</h1><p class="nota">${esc(NUBE.correo())}</p>
-        <div class="caja"><h3>Datos de mi empresa</h3><p class="nota">Salen en la portada de todos los informes.</p><div class="campos">${c('nombre', 'Nombre')}${c('nit', 'NIT')}${c('tel', 'Teléfono')}${c('email', 'Correo')}${c('web', 'Sitio web')}${c('dir', 'Dirección')}</div><button class="btn pri" data-a="guardarEmpresa">Guardar</button></div>
-        <div class="caja"><h3>Respaldo</h3><p class="nota">Tus informes ya están en tu cuenta. Esto es una copia adicional en archivo.</p><div class="acc"><button class="btn" data-a="copiaTodo">Descargar todos</button><label class="btn">Importar<input type="file" id="imp" accept=".json,application/json" class="oculto"></label></div></div>
-        <button class="btn rojo" data-a="salir">Cerrar sesión</button></div>`;
+    vista.innerHTML = CUENTA.html();
     scrollTo(0, 0);
+  }
+  /* Repinta la cuenta sin perder lo que se esté escribiendo. */
+  function refrescarCuenta(siempre) {
+    if (modo === 'lista') { const b = $('.cta .avatar'); if (b) b.outerHTML = CUENTA.avatar(); }
+    if (modo !== 'cuenta' || !$('.ajustes')) return;
+    const l = [...vista.querySelectorAll('form input')], y = scrollY, sucios = l.filter(i => i.value !== i.defaultValue).map(i => [i.form.dataset.form, i.name, i.value]);
+    if (!siempre && (sucios.length || l.includes(document.activeElement) || document.querySelector('dialog[open]'))) return;
+    vista.innerHTML = CUENTA.html(); sucios.forEach(([f, n, v]) => { const i = $(`[data-form=${f}] [name="${n}"]`); if (i) i.value = v; }); scrollTo(0, y);
+  }
+  async function guardarCuenta(f, k, d) {
+    if (k === 'cambio') {
+      const q = f.querySelector('.error'), b = f.querySelector('.btn.pri'), t = b.textContent, mal = (m, n) => { q.textContent = m; f.elements[n]?.select(); };
+      q.textContent = '';
+      if (d.nueva !== d.otra) return mal('Las contraseñas nuevas no coinciden.', 'otra');
+      if (d.nueva === d.actual) return mal('La contraseña nueva debe ser distinta de la actual.', 'nueva');
+      b.disabled = true; b.textContent = 'Guardando…';
+      let x; try { x = await NUBE.nuevaClave(d.actual, d.nueva); } catch (e) { console.error(e); x = 'No hay conexión con el servidor.'; }
+      b.disabled = false; b.textContent = t;
+      if (x) return mal(x, /actual/.test(x) ? 'actual' : 'nueva');
+      f.reset(); refrescarCuenta(true); return aviso('Contraseña actualizada');
+    }
+    Object.keys(d).forEach(n => { d[n] = d[n].trim(); });
+    if (k === 'perfil') ALMACEN.guardarPerfil(d); else ALMACEN.guardarEmpresa({ ...ALMACEN.empresa(), ...d });
+    [...f.elements].forEach(i => { if (i.name) i.defaultValue = i.value = d[i.name]; });
+    NUBE.empresaCambio(k); refrescarCuenta(true); aviso(k === 'perfil' ? 'Perfil guardado' : 'Datos de la empresa guardados');
   }
   /* «Otro» sin escribir nada: vuelve el selector con lo que tenía. */
   document.addEventListener('focusout', e => { const t = e.target; if (t.matches?.('input[data-cb]') && !t.value.trim()) alSoltar(() => { if (t.isConnected) t.closest('td').innerHTML = celdaCon(sec, +t.dataset.cb); }); });
   document.addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target, k = f.dataset.form, b = f.querySelector('.btn.pri'), d = Object.fromEntries(new FormData(f)), t = b.textContent, q = f.querySelector('.error');
+    if (f.closest('.ajustes')) return guardarCuenta(f, k, d);
     q.textContent = ''; b.disabled = true; b.textContent = { entrar: 'Entrando…', olvido: 'Enviando…', clave: 'Guardando…' }[k];
     let x; try { x = k === 'clave' ? await NUBE.cambiarClave(d.p) : k === 'olvido' ? await NUBE.recuperar(d.e.trim()) : await NUBE.entrar(d.e.trim(), d.p); } catch (y) { console.error(y); x = 'No hay conexión con el servidor.'; }
     b.disabled = false; b.textContent = t;
@@ -170,6 +192,7 @@
     if (que === 'estado') { const e = $('#estado-nube'); if (e) { e.textContent = NUBE.estado().t; if (!listado.length) items(); } if (R && !reloj) estadoG(textoGuardado()); }
     if (que === 'conflicto' && R && R.id === d.id) { R.id = d.nuevo; R.numero += ' (copia)'; const i = $('[data-k="numero"]'); if (i) i.value = R.numero; cambio(); }
     if (que === 'conflicto') aviso('Un informe también se modificó en otro dispositivo. Se conservaron las dos versiones.', true);
+    if (que === 'perfil') refrescarCuenta();
     if (que === 'datos' && modo === 'lista') pintarLista();
     if (que === 'clave') { await asegurar(); R = null; pintarCuenta('clave'); }
     if (que === 'sesion') { if (R) estadoG(textoGuardado()); else if (modo !== 'cuenta' || NUBE.uid()) { await pintarLista(); NUBE.sincronizar(); } }
@@ -560,7 +583,7 @@
     cuenta: () => pintarCuenta(),
     async google() { const b = $('.google'); b.disabled = true; let x; try { x = await NUBE.google(); } catch (e) { x = 'No hay conexión con el servidor.'; } if (x) { b.disabled = false; $('#err').textContent = x; } },
     olvido() { pintarAcceso('olvido', $('[name=e]')?.value.trim()); },
-    verClave() { const i = $('#cl'), b = $('[data-a=verClave]'), v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); },
+    verClave(_, b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); },
     async salir() {
       await NUBE.sincronizar(); const n = await NUBE.pendientes(), u = ALMACEN.uid;
       if (n && !confirm(`Hay ${n} cambio(s) sin subir. Si cierras sesión ahora, se perderán. ¿Cerrar de todos modos?`)) return;
@@ -571,8 +594,10 @@
       for (const x of await D.lista()) { const viejo = x.id, r = normalizar(x); if (r) { if (ya.has(r.id)) r.id = uid(); await ALMACEN.guardar(r); n++; await D.borrar(viejo); } }
       await pintarLista(); aviso(n + ' informe(s) pasados a tu cuenta'); NUBE.sincronizar();
     },
-    guardarEmpresa() { const e = {}; document.querySelectorAll('[data-e]').forEach(i => e[i.dataset.e] = i.value.trim()); ALMACEN.guardarEmpresa(e); NUBE.empresaCambio(); aviso('Datos de la empresa guardados'); pintarLista(); },
-    async nuevo(k) { const p = PLANTILLAS[k], r = base(); Object.assign(r, { tipo: k, titulo: p.titulo, sec: [...p.sec], alcance: p.alcance, seguridad: (p.seguridad || []).map(f => ({ ...f })), tecnico: listado[0]?.tecnico || '', numero: await siguiente() }); R = r; paso = 1; sec = ''; pintarEditor(); estadoG(''); scrollTo(0, 0); },
+    async quitarFotoPerfil() { if (!confirm('¿Quitar tu foto de perfil?')) return; await NUBE.ponerFoto(''); refrescarCuenta(true); aviso('Foto quitada'); },
+    async olvidoCuenta() { const c = NUBE.correo(); if (!confirm(`Te enviaremos un enlace a ${c} para crear una contraseña nueva. ¿Continuar?`)) return; const x = await NUBE.recuperar(c); aviso(x || 'Enlace enviado. Revisa tu correo.', !!x); },
+    async cerrarOtras() { if (!confirm('Se cerrará tu sesión en los demás equipos, también en SICAP. ¿Continuar?')) return; const x = await NUBE.cerrarOtras(); aviso(x || 'Sesión cerrada en los demás equipos', !!x); },
+    async nuevo(k) { const p = PLANTILLAS[k], r = base(); Object.assign(r, { tipo: k, titulo: p.titulo, sec: [...p.sec], alcance: p.alcance, seguridad: (p.seguridad || []).map(f => ({ ...f })), tecnico: ALMACEN.perfil().nombre || listado[0]?.tecnico || '', numero: await siguiente() }); r.firmas.tecnico.nombre = ALMACEN.perfil().nombre; r.firmas.tecnico.cargo = ALMACEN.perfil().cargo; R = r; paso = 1; sec = ''; pintarEditor(); estadoG(''); scrollTo(0, 0); },
     filtro(v) { filtro = v || ''; items(); },
     async abrir(id) { if (abriendo) return; const mia = pant, r = await traer(id); if (!r || mia !== pant || modo !== 'lista') return; R = r; paso = 1; sec = ''; pintarEditor(); scrollTo(0, 0); },
     async duplicar(id) {
@@ -635,7 +660,7 @@
   };
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
-    try { await A[b.dataset.a](b.dataset.v); } catch (x) { console.error(x); aviso('No se pudo completar la acción.', true); }
+    try { await A[b.dataset.a](b.dataset.v, b); } catch (x) { console.error(x); aviso('No se pudo completar la acción.', true); }
   });
 
   function celda(ruta, v) {
@@ -667,6 +692,11 @@
       return;
     }
     if ('claves' in d) { R.ocultarClaves = t.checked; return cambio(); }
+    if (t.id === 'fotoPerfil' && t.files[0]) {
+      let s; try { s = await CUENTA.encuadrar(t.files[0]); } catch (x) { console.warn(x); t.value = ''; return aviso('No se pudo leer la foto. Usa una imagen JPG o PNG.', true); }
+      t.value = ''; if (!s) return;
+      await NUBE.ponerFoto(s); refrescarCuenta(true); return aviso('Foto de perfil actualizada');
+    }
     if (t.id === 'fotos') return agregarFotos([...t.files], null);
     if (d.cb !== undefined || d.cp !== undefined) return cambiarCon(t);
     if (d.t && MAPA.ORIGEN[sec]) return trasCelda(t);

@@ -62,10 +62,13 @@ window.ALMACEN = (function () {
     de, get uid() { return uid; }, usar(u) { uid = u || null; },
     lista: () => de(uid).lista(), indice: () => de(uid).indice(), leer: id => de(uid).leer(id), guardar: r => de(uid).guardar(r), borrar: id => de(uid).borrar(id),
     async vaciar(u) {
-      const n = nombre(u), d = await abrir(u); d.close(); abiertas.delete(n); localStorage.removeItem('inf-empresa-' + u);
+      const n = nombre(u), d = await abrir(u); d.close(); abiertas.delete(n); ['inf-empresa-', 'inf-foto-', 'inf-emp-sucia-'].forEach(k => localStorage.removeItem(k + u));
       await new Promise(ok => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => ok(); });
     },
     empresa() { try { return { ...DATOS.EMPRESA, ...JSON.parse(localStorage.getItem(clave()) || localStorage.getItem('inf-empresa') || '{}') }; } catch (e) { return { ...DATOS.EMPRESA }; } },
-    guardarEmpresa: e => localStorage.setItem(clave(), JSON.stringify(e))
+    guardarEmpresa: e => localStorage.setItem(clave(), JSON.stringify(e)),
+    /* El perfil viaja junto a los datos de la empresa. «foto» es el nombre del archivo en la nube. */
+    perfil() { const p = this.empresa().perfil || {}, s = v => typeof v === 'string' ? v : ''; return { nombre: s(p.nombre), cargo: s(p.cargo), foto: s(p.foto) }; },
+    guardarPerfil(p) { this.guardarEmpresa({ ...this.empresa(), perfil: { ...this.perfil(), ...p } }); }
   };
 })();

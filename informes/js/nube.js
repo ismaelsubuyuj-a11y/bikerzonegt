@@ -114,10 +114,33 @@ window.NUBE = (function () {
     }
     await A.ajustar(id, (x, y) => y && { meta: { ...y, base: rev, env: r.mod, subidas, sucio: y.borrado || !x || x.mod !== r.mod } });
   }
+  /* Foto de perfil: copia local para verla al instante y sin señal. */
+  const kFoto = () => 'inf-foto-' + cuenta(), kSucia = () => 'inf-emp-sucia-' + uid();
+  const fotoLocal = () => { try { return JSON.parse(localStorage.getItem(kFoto())) || {}; } catch (e) { return {}; } };
+  /* Anota qué parte cambió («perfil» o «empresa») para subir solo esa. */
+  function anotar(que) { let m = {}; try { m = JSON.parse(localStorage.getItem(kSucia())) || {}; } catch (e) {} if (typeof m !== 'object') m = { empresa: 1 }; m[que] = Date.now(); localStorage.setItem(kSucia(), JSON.stringify(m)); }
   async function ajustes() {
-    const k = 'inf-emp-sucia-' + uid();
-    if (localStorage.getItem(k)) { await datosDe(sb.from('informes_ajustes').upsert({ user_id: uid(), empresa: ALMACEN.empresa(), updated_at: new Date().toISOString() }).select('user_id')); localStorage.removeItem(k); }
-    else { const f = await datosDe(sb.from('informes_ajustes').select('empresa')); if (f[0]) ALMACEN.guardarEmpresa(f[0].empresa); }
+    const k = kSucia(), marca = localStorage.getItem(k), f = await datosDe(sb.from('informes_ajustes').select('empresa'));
+    const rem = f[0]?.empresa, carpeta = `${uid()}/perfil`, S = sb.storage.from(BUCKET);
+    if (marca) {
+      let m = JSON.parse(marca); if (typeof m !== 'object') m = { empresa: 1 };
+      const aqui = ALMACEN.empresa(), x = { ...(m.empresa || !rem ? aqui : rem), perfil: m.perfil ? ALMACEN.perfil() : rem?.perfil }, l = fotoLocal();
+      if (m.perfil && x.perfil.foto && l.n === x.perfil.foto) {
+        const p = await partes(l.src), { error } = await S.upload(`${carpeta}/${p.nombre}`, p.blob, { contentType: p.tipo, upsert: false });
+        if (error && !(String(error.statusCode) === '409' || /exists/i.test(error.message))) throw error;
+      }
+      await datosDe(sb.from('informes_ajustes').upsert({ user_id: uid(), empresa: x, updated_at: new Date().toISOString() }).select('user_id'));
+      if (localStorage.getItem(k) !== marca) { otra = true; return; }
+      localStorage.removeItem(k); ALMACEN.guardarEmpresa(x);
+      if (m.perfil) { const v = (await datosDe(S.list(carpeta, { limit: 100 }))).filter(o => o.name !== x.perfil.foto); if (v.length) await datosDe(S.remove(v.map(o => `${carpeta}/${o.name}`))); }
+    } else if (rem) ALMACEN.guardarEmpresa(rem);
+    const n = ALMACEN.perfil().foto;
+    if (!n) localStorage.removeItem(kFoto());
+    else if (fotoLocal().n !== n && /^[a-f0-9]{64}\.(jpg|png|webp)$/.test(n)) {
+      const { data, error } = await S.download(`${carpeta}/${n}`); if (error) throw error;
+      localStorage.setItem(kFoto(), JSON.stringify({ n, src: await aDataUrl(new Blob([data], { type: Object.keys(EXT).find(t => EXT[t] === n.split('.')[1]) })) }));
+    }
+    aviso('perfil');
   }
   async function vuelta() {
     const A = ALMACEN.de(uid()); let fallo = null;
@@ -186,8 +209,25 @@ window.NUBE = (function () {
     google: async () => err((await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: dir() } })).error),
     recuperar: async e => err((await sb.auth.resetPasswordForEmail(e, { redirectTo: dir() })).error),
     cambiarClave: async p => err((await sb.auth.updateUser({ password: p })).error),
-    pendientes: async () => ALMACEN.uid ? (await ALMACEN.de(ALMACEN.uid).metas()).filter(m => m.sucio).length : 0,
+    pendientes: async () => ALMACEN.uid ? (await ALMACEN.de(ALMACEN.uid).metas()).filter(m => m.sucio).length + (uid() && localStorage.getItem(kSucia()) ? 1 : 0) : 0,
     async salir() { clearTimeout(tiempo); if (corriendo) await corriendo; try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { console.warn(e); } sesion = null; },
-    empresaCambio() { if (uid()) localStorage.setItem('inf-emp-sucia-' + uid(), '1'); pronto(); }
+    empresaCambio(que = 'empresa') { if (uid()) anotar(que); pronto(); },
+    foto: () => { const l = fotoLocal(); return l.n && l.n === ALMACEN.perfil().foto ? l.src : ''; },
+    async ponerFoto(src) {
+      const n = src ? (await partes(src)).nombre : '';
+      if (n) localStorage.setItem(kFoto(), JSON.stringify({ n, src })); else localStorage.removeItem(kFoto());
+      ALMACEN.guardarPerfil({ foto: n }); if (uid()) anotar('perfil'); sincronizar();
+    },
+    /* ¿La cuenta tiene acceso con correo y contraseña, o solo con Google? */
+    conClave: () => { const l = sesion?.user?.app_metadata?.providers; return !l || l.includes('email'); },
+    async nuevaClave(actual, nueva) {
+      if (actual !== undefined) {
+        const { data, error } = await sb.auth.signInWithPassword({ email: sesion.user.email, password: actual });
+        if (error) return /invalid login/i.test(error.message) ? 'La contraseña actual no es correcta.' : err(error);
+        sesion = data.session;
+      }
+      return err((await sb.auth.updateUser({ password: nueva })).error);
+    },
+    cerrarOtras: async () => err((await sb.auth.signOut({ scope: 'others' })).error),
   };
 })();

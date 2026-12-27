@@ -25,7 +25,7 @@ window.PORTADA = (function () {
   /* ---- Pantallas de acceso ---- */
   const G = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
   const OJO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/><path class="raya" d="M4 4l16 16"/></svg>';
-  const clave = (l, auto, min) => `<div class="cl"><label for="cl">${l}</label><div><input id="cl" type="password" name="p" autocomplete="${auto}" ${min ? `minlength="${min}"` : ''} aria-describedby="err" required><button type="button" data-a="verClave" aria-label="Mostrar contraseña" aria-pressed="false">${OJO}</button></div></div>`;
+  const clave = (l, auto, min, n = 'p', id = 'cl') => `<div class="cl"><label for="${id}">${l}</label><div><input id="${id}" type="password" name="${n}" autocomplete="${auto}" ${min ? `minlength="${min}"` : ''} aria-describedby="err" required><button type="button" data-a="verClave" aria-label="Mostrar contraseña" aria-pressed="false">${OJO}</button></div></div>`;
   const correo = v => `<label>Correo electrónico<input type="email" name="e" value="${esc(v)}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="err" required></label>`;
   const fallo = e => `<p class="error" id="err" role="alert">${esc(e || '')}</p>`;
   const VISTAS = {
@@ -40,5 +40,5 @@ window.PORTADA = (function () {
   };
   const acceso = (v, c = '', e = '') => `<div class="acceso"><section><button class="marca" data-a="inicio" aria-label="Volver al inicio"><img src="${window.LOGO}" alt="Conéctate"></button><div class="a-form">${VISTAS[v](c, e)}</div><small>${esc(DATOS.EMPRESA.nombre)}</small></section><aside><div class="envivo"></div><p>Cada equipo que registras aparece en el mapa de tu informe.</p></aside></div>`;
   const animar = () => { const c = document.querySelector('.envivo'); if (c && c.clientWidth) ENVIVO.iniciar(c); };
-  return { html, icono, acceso, animar, WA };
+  return { html, icono, acceso, animar, clave, WA };
 })();
