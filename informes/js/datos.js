@@ -22,7 +22,8 @@ window.DATOS = (function () {
     { id: 'normas', g: 'Documento', t: 'Normas de referencia', tipo: 'normas', ayuda: 'Marca solo las que realmente se aplicaron en el trabajo.' },
     { id: 'actividades', g: 'Documento', t: 'Actividades realizadas', tipo: 'tabla', fila: 'actividad', cols: [T('fecha', 'Fecha', 14), T('act', 'Actividad', 50), T('area', 'Área', 20), S('estado', 'Estado', ['Pendiente', 'En proceso', 'Completada'], 16)] },
 
-    { id: 'puntos', g: 'Redes', t: 'Puntos de red', tipo: 'tabla', fila: 'punto', prueba: 'Puntos de red', generador: true, ayuda: 'El enlace permanente horizontal no debe pasar de 90 m; los que lo superen se señalan en la revisión.', cols: [T('id', 'Punto', 11), T('ubi', 'Ubicación', 25), T('panel', 'Panel / puerto', 16), S('cat', 'Categoría', ['Cat 5e', 'Cat 6', 'Cat 6A', 'Cat 7', 'Cat 8'], 12), N('long', 'Long. (m)', 10), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
+    { id: 'puntos', g: 'Redes', t: 'Puntos de red', tipo: 'tabla', fila: 'punto', prueba: 'Puntos de red', gen: { pre: 'D-', n: 24, sel: 'cat', val: 'Cat 6', pan: 'panel', panL: 'Panel', panP: 'PP1' }, ayuda: 'El enlace permanente horizontal no debe pasar de 90 m; los que lo superen se señalan en la revisión.', cols: [T('id', 'Punto', 11), T('ubi', 'Ubicación', 25), T('panel', 'Panel / puerto', 16), S('cat', 'Categoría', ['Cat 5e', 'Cat 6', 'Cat 6A', 'Cat 7', 'Cat 8'], 12), N('long', 'Long. (m)', 10), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
+    { id: 'camaras', g: 'Redes', t: 'Cámaras de seguridad', tipo: 'tabla', fila: 'cámara', prueba: 'Cámaras', gen: { pre: 'CAM-', n: 8, sel: 'tipo', val: 'Domo', pan: 'con', panL: 'Grabador', panP: 'NVR1' }, ayuda: 'No escribas contraseñas aquí; entrégalas por un medio aparte.', cols: [T('id', 'Cámara', 11), T('ubi', 'Ubicación', 23), S('tipo', 'Tipo', ['Domo', 'Bala', 'PTZ', 'Torreta', 'Ojo de pez', 'Otra'], 11), T('mod', 'Marca y modelo', 16), T('ip', 'Dirección IP', 13), T('con', 'Grabador / canal', 13), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
     { id: 'fibra', g: 'Redes', t: 'Enlaces de fibra óptica', tipo: 'tabla', fila: 'enlace', prueba: 'Enlaces de fibra', ayuda: 'Al escribir pérdida y límite, el resultado se calcula solo.', cols: [T('id', 'Enlace', 11), T('ori', 'Origen', 17), T('des', 'Destino', 17), S('tipo', 'Fibra', ['OS2', 'OM3', 'OM4', 'OM5', 'G.652D', 'G.657A'], 11), N('long', 'Long. (m)', 11), N('perd', 'Pérdida (dB)', 11), N('lim', 'Límite (dB)', 10), S('res', 'Resultado', RES, 12)] },
     { id: 'equipos', g: 'Redes', t: 'Equipos instalados', tipo: 'tabla', fila: 'equipo', ayuda: 'Con «Nombre» y «Conectado a» (el nombre de otro equipo) el mapa de red se dibuja solo.', cols: [T('n', 'Nombre', 12), T('tipo', 'Equipo', 13), T('mod', 'Marca y modelo', 17), T('serie', 'Serie / MAC', 15), T('ubi', 'Ubicación', 13), T('ip', 'IP de gestión', 14), T('con', 'Conectado a', 11), T('fw', 'Firmware', 9)] },
     { id: 'mapas', g: 'Redes', t: 'Mapas de red y diagramas', tipo: 'mapas', ayuda: 'Genera el mapa desde la tabla de equipos o agrégalos uno por uno. Arrastra para acomodar.' },
@@ -50,8 +51,11 @@ window.DATOS = (function () {
   ];
 
   /* Columnas secundarias: ocultas hasta que se piden o tienen datos. */
-  const EXTRA = { actividades: ['area'], puntos: ['panel', 'obs'], fibra: ['long'], equipos: ['serie', 'ubi', 'fw'], vlans: ['dhcp'], tableros: ['volt', 'cal'], medelec: ['ins'], inversores: ['serie', 'ent', 'sal'], strings: ['voc', 'isc'], baterias: ['mod'], pruebas: ['her'], materiales: ['marca'], inversion: ['ren'] };
+  const EXTRA = { actividades: ['area'], puntos: ['panel', 'obs'], camaras: ['ip', 'con', 'obs'], fibra: ['long'], equipos: ['serie', 'ubi', 'fw'], vlans: ['dhcp'], tableros: ['volt', 'cal'], medelec: ['ins'], inversores: ['serie', 'ent', 'sal'], strings: ['voc', 'isc'], baterias: ['mod'], pruebas: ['her'], materiales: ['marca'], inversion: ['ren'] };
   SECCIONES.forEach(s => (EXTRA[s.id] || []).forEach(k => { s.cols.find(c => c.k === k).x = true; }));
+
+  /* Tablas cuyas filas admiten foto, y las columnas que forman su descripción. */
+  const FOTO = { puntos: ['id', 'ubi'], camaras: ['id', 'ubi'], fibra: ['id', 'ori', 'des'], equipos: ['n', 'tipo', 'ubi'], tableros: ['tab', 'cir', 'desc'], medelec: ['pto', 'par'], inversores: ['id', 'mod'], strings: ['id', 'inv'], baterias: ['id', 'mod'], seguridad: ['asp'], actividades: ['act'], pruebas: ['pru'] };
 
   /* Paso del editor en que aparece cada sección. */
   const CIERRE = ['fotos', 'hallazgos', 'conclusiones', 'recomendaciones', 'garantia', 'resumen', 'firmas'];
@@ -79,6 +83,9 @@ window.DATOS = (function () {
     config: { oculta: true, t: 'Configuración de equipos', d: 'Parámetros aplicados en routers, switches, AP o firewall.', titulo: 'Informe de configuración de equipos',
       sec: [...comunes, 'mapas', 'equipos', 'vlans', 'configs', 'pruebas'],
       alcance: 'Documentar la configuración aplicada en los equipos de red y su verificación.\n\nEl alcance comprende:\n- Identificación de los equipos intervenidos.\n- Parámetros y configuraciones aplicadas.\n- Pruebas posteriores al cambio.' },
+    cctv: { t: 'Cámaras de seguridad', icono: 'camara', d: 'Cámaras con foto, grabadores, pruebas y materiales.', titulo: 'Informe de sistema de videovigilancia',
+      sec: [...comunes, 'camaras', 'equipos', 'materiales'],
+      alcance: 'Documentar la instalación del sistema de videovigilancia, la ubicación de cada cámara y su funcionamiento.\n\nEl alcance comprende:\n- Instalación e identificación de cámaras.\n- Conexión y configuración del grabador.\n- Verificación de imagen y grabación.' },
     electrico: { t: 'Instalación eléctrica', icono: 'tablero', d: 'Tableros, circuitos, mediciones y verificación de seguridad.', titulo: 'Informe de instalación eléctrica',
       sec: [...comunes, 'tableros', 'medelec', 'seguridad'], seguridad: segura,
       alcance: 'Documentar los trabajos realizados en el área eléctrica y los resultados de su verificación.\n\nEl alcance comprende:\n- Identificación de tableros, circuitos y protecciones.\n- Mediciones eléctricas.\n- Verificación de condiciones de seguridad.' },
@@ -94,5 +101,5 @@ window.DATOS = (function () {
   };
 
   const EMPRESA = { nombre: 'Conéctate Soporte y Tecnologías', nit: '', tel: '+502 5646-6948', email: 'soporte@conectategt.online', web: 'conectategt.online', dir: '' };
-  return { CIERRE, pasoDe, CLASIF: ['Uso interno', 'Público', 'Confidencial'], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
+  return { CIERRE, FOTO, pasoDe, CLASIF: ['Uso interno', 'Público', 'Confidencial'], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
 })();

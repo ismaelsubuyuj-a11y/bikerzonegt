@@ -20,7 +20,7 @@
 .informe pre{font:8pt/1.5 Consolas,ui-monospace,"Liberation Mono",monospace;background:#F3F4F6;border:.75pt solid #D9DEE5;padding:8pt;white-space:pre-wrap;margin:0 0 9pt;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .pie-nota{font-size:8.5pt;color:#55606F}
 .hall{border-bottom:.75pt solid #D9DEE5;padding-bottom:6pt;break-inside:avoid}.hall .chip{margin-right:4pt}.rec{background:#F0F3F7;padding:7pt 9pt;margin-bottom:4pt}.rec p:last-child{margin:0}
-.fotos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.fotos figure{margin:0;break-inside:avoid}.fotos img{width:100%;height:62mm;object-fit:contain;background:#F3F4F6;display:block}.fotos figcaption{font-size:8.5pt;padding-top:4pt}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.fotos figure{margin:0;break-inside:avoid}.fotos img{width:100%;height:62mm;object-fit:contain;background:#F3F4F6;display:block}.fotos figcaption{font-size:8.5pt;padding-top:4pt}.fotos.tres{grid-template-columns:repeat(3,1fr);gap:5mm}.fotos.tres img{height:46mm}.fotos+h3{margin-top:18pt}
 .mapa{break-inside:avoid;margin-bottom:8mm}.mapa>svg{display:block;max-width:100%;height:auto;max-height:190mm;margin:0 auto}.informe .leyenda{justify-content:center;font-size:8.5pt;color:#374151}
 .s-firmas{break-inside:avoid}.firmas{display:grid;grid-template-columns:1fr 1fr;gap:8mm 16mm;margin-top:8mm}.trazo{height:26mm;border-bottom:1pt solid #18212D;margin-bottom:4pt;display:flex;align-items:flex-end;justify-content:center}.trazo img{max-width:100%;max-height:25mm}.firmas b,.firmas span{display:block}.firmas b{min-height:13pt}.firmas span{font-size:8.5pt;color:#55606F}
 @media screen and (max-width:820px){
@@ -29,9 +29,9 @@
   .p-tit{margin:56px 0;padding:24px 0}.p-tit span{font-size:14px}.informe h1{font-size:30px}.informe .p-tit p{font-size:17px}
   .p-dat{grid-template-columns:1fr;gap:24px;margin-bottom:40px}.p-dat small,.p-dat span{font-size:14px}.p-dat b{font-size:17px}.p-pie{margin:auto -20px 0;padding:18px 20px;font-size:14px}
   .ficha,.sec{padding:32px 20px 0}.sec:last-child{padding-bottom:40px}.informe h2{font-size:20px}.informe h3,.informe .ficha h3{font-size:16px}
-  .ficha dl,.fotos,.firmas{grid-template-columns:minmax(0,1fr)}.ficha dt,.firmas span,.fotos figcaption,.pie-nota,.informe .leyenda{font-size:13px}.indice{columns:1}
+  .ficha dl,.fotos,.fotos.tres,.firmas{grid-template-columns:minmax(0,1fr)}.ficha dt,.firmas span,.fotos figcaption,.pie-nota,.informe .leyenda{font-size:13px}.indice{columns:1}
   .informe th.n{white-space:normal}.sec-t,.s-tabla,.mapa{overflow-x:auto}.informe .s-tabla table{min-width:640px}.informe table{font-size:13px}.chip{font-size:12px}.informe pre{font-size:12.5px}.total{font-size:16px;justify-content:flex-start}
-  .mapa>svg{max-width:none;min-width:680px;max-height:none}.fotos img{height:auto;max-height:70vh}.trazo{height:100px}.trazo img{max-height:96px}
+  .mapa>svg{max-width:none;min-width:680px;max-height:none}.fotos img,.fotos.tres img{height:auto;max-height:70vh}.trazo{height:100px}.trazo img{max-height:96px}
 }
 @media screen and (max-width:360px){.informe table{font-size:12px}.informe th,.informe td{padding-left:3px!important;padding-right:3px!important}}
 @media print{

@@ -1,5 +1,5 @@
 (function () {
-  const { CLASIF, IVA, SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
+  const { CLASIF, IVA, FOTO, SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
   const $ = s => document.querySelector(s), vista = $('#vista'), barra = $('#barra');
   let mi = 0, ms = null, uniendo = false;
   let R = null, sec = '', paso = 1, mas = false, modo = 'lista', reloj = null, listado = [];
@@ -13,7 +13,7 @@
   /* ---------- Datos ---------- */
   async function siguiente() {
     const pre = 'INF-' + new Date().getFullYear() + '-';
-    const m = (await ALMACEN.lista()).reduce((a, r) => { const x = String(r.numero).startsWith(pre) ? parseInt(String(r.numero).slice(pre.length), 10) : 0; return Math.max(a, x || 0); }, 0);
+    const m = (await ALMACEN.indice()).reduce((a, r) => { const x = String(r.numero).startsWith(pre) ? parseInt(String(r.numero).slice(pre.length), 10) : 0; return Math.max(a, x || 0); }, 0);
     return pre + String(m + 1).padStart(3, '0');
   }
   const base = () => {
@@ -33,11 +33,11 @@
     Object.keys(r.cliente).forEach(k => r.cliente[k] = s(x.cliente?.[k]));
     r.sec = SECCIONES.filter(d => !d.fija && x.sec.includes(d.id)).map(d => d.id);
     const arr = v => Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : [];
-    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.filter(c => !c.calc).map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]))));
+    SECCIONES.filter(d => d.tipo === 'tabla').forEach(d => r[d.id] = arr(x[d.id]).map(f => Object.fromEntries(d.cols.filter(c => !c.calc).map(c => [c.k, c.op && !c.op.includes(f[c.k]) ? c.op[0] : s(f[c.k])]).concat(/^[a-z0-9]+$/.test(s(f._k)) ? [['_k', f._k]] : []))));
     r.normas = Array.isArray(x.normas) ? x.normas.map(s).filter(Boolean) : [];
     r.configs = arr(x.configs).map(c => ({ t: s(c.t), nota: s(c.nota), texto: s(c.texto) }));
     r.hallazgos = arr(x.hallazgos).map(h => ({ sev: SEV.includes(h.sev) ? h.sev : 'Medio', t: s(h.t), d: s(h.d), rec: s(h.rec) }));
-    r.fotos = arr(x.fotos).map(f => ({ src: img(f.src), pie: s(f.pie), fase: FASES.includes(f.fase) ? f.fase : 'General' })).filter(f => f.src);
+    r.fotos = arr(x.fotos).map(f => ({ src: img(f.src), pie: s(f.pie), fase: FASES.includes(f.fase) ? f.fase : 'General', ref: /^[a-z]+\.[a-z0-9]+$/.test(s(f.ref)) ? f.ref : '' })).filter(f => f.src);
     if (!CLASIF.includes(r.clasif)) r.clasif = CLASIF[0];
     if (!IVA.includes(r.iva)) r.iva = IVA[0];
     r.mapas = arr(x.mapas).map(m => {
@@ -81,7 +81,7 @@
     const u = NUBE.cuenta(); if (!u) return pintarPortada();
     modo = 'lista'; R = null; ALMACEN.usar(u); document.title = TIT;
     let sueltos = 0;
-    try { listado = (await ALMACEN.lista()).map(normalizar).filter(Boolean).sort((a, b) => b.mod - a.mod); sueltos = (await ALMACEN.de(null).lista()).length; }
+    try { listado = (await ALMACEN.indice()).map(normalizar).filter(Boolean).sort((a, b) => b.mod - a.mod); sueltos = (await ALMACEN.de(null).indice()).length; }
     catch (e) { console.error(e); listado = []; aviso('Este navegador no permite guardar datos. Prueba fuera del modo privado.', true); }
     barra.innerHTML = logo() + '<button class="btn" data-a="cuenta">Mi cuenta</button>';
     vista.innerHTML = `<div class="cont">
@@ -162,17 +162,18 @@
       <details class="caja"><summary>Más opciones (dependencia, NOG, contrato, revisión…)</summary><div class="campos abajo">${campo('cliente.dep', 'Unidad o dependencia')}${campo('cliente.cargo', 'Cargo del destinatario')}${campo('cliente.tel', 'Teléfono del cliente', 'tel')}${campo('cliente.email', 'Correo del cliente', 'email')}${campo('cliente.dir', 'Dirección del cliente', '', 'ancho')}${campo('nog', 'NOG de Guatecompras')}${campo('orden', 'Contrato u orden')}${campo('reviso', 'Revisado por')}${campo('aprobo', 'Aprobado por')}${campo('titulo', 'Título del informe', '', 'ancho')}${campo('numero', 'Número')}${campo('version', 'Versión')}${campo('fecha', 'Fecha del informe', 'date')}<label>Clasificación<select data-k="clasif">${opc(CLASIF, R.clasif)}</select></label></div></details>`,
     texto: s => `<div class="caja"><textarea data-k="${s.id}" rows="8" aria-label="${s.t}">${esc(R[s.id])}</textarea>${s.id === 'resumen' ? '<button class="btn" data-a="redactar">Escribirlo ahora para editarlo</button>' : ''}</div>`,
     normas: () => `<div class="caja checks">${[...new Set([...NORMAS, ...R.normas])].map(n => `<label><input type="checkbox" data-norma="${esc(n)}" ${R.normas.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}<div class="agrega"><input id="otraNorma" placeholder="Otra norma o especificación" aria-label="Otra norma"><button class="btn" data-a="norma">Agregar</button></div></div>`,
-    tabla: s => `${s.generador ? `<details class="caja" ${R.puntos.length ? '' : 'open'}><summary>Crear varios puntos a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="D-"></label><label>Desde<input id="gDe" type="number" min="0" value="${R.puntos.length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="24"></label><label>Categoría<select id="gCat">${opc(s.cols.find(c => c.k === 'cat').op, 'Cat 6')}</select></label><label>Panel<input id="gPan" placeholder="PP1"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear puntos</button></details>` : ''}
-      <div class="caja t"><div class="tabla"><table><thead><tr>${visibles(s).map(c => `<th style="min-width:${Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${visibles(s).map(c => `<td data-l="${c.l}">${c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}<button class="btn" data-a="fila">Agregar ${s.fila}</button>${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>`,
+    tabla: s => `${s.gen ? `<details class="caja" ${R[s.id].length ? '' : 'open'}><summary>Crear varios a la vez</summary><div class="campos gen"><label>Prefijo<input id="gPre" value="${s.gen.pre}"></label><label>Desde<input id="gDe" type="number" min="0" value="${R[s.id].length + 1}"></label><label>Cantidad<input id="gN" type="number" min="1" max="500" value="${s.gen.n}"></label><label>${s.cols.find(c => c.k === s.gen.sel).l}<select id="gSel">${opc(s.cols.find(c => c.k === s.gen.sel).op, s.gen.val)}</select></label><label>${s.gen.panL}<input id="gPan" placeholder="${s.gen.panP}"></label><label>Ubicación<input id="gUbi"></label></div><button class="btn pri" data-a="generar">Crear ${s.fila}s</button></details>` : ''}
+      <div class="caja t"><div class="tabla"><table><thead><tr>${FOTO[s.id] ? '<th>Foto</th>' : ''}${visibles(s).map(c => `<th style="min-width:${c.k === 'res' || c.k === 'estado' ? 122 : Math.max(90, c.w * 7)}px">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${R[s.id].map((f, i) => `<tr>${FOTO[s.id] ? `<td class="f" data-fc="${i}">${celdaFoto(s, i)}</td>` : ''}${visibles(s).map(c => `<td data-l="${c.l}">${c.calc ? `<output data-c="${i}.${c.k}">${INFORME.fmt(c.calc(f)) || '—'}</output>` : c.op ? `<select data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}">${opc(c.op, f[c.k])}</select>` : `<input data-t="${i}.${c.k}" aria-label="${c.l}, fila ${i + 1}" ${c.num ? 'inputmode="decimal"' : ''} ${c.k === 'fecha' ? 'type="date"' : ''} value="${esc(f[c.k])}">`}</td>`).join('')}<td class="x"><button class="quitar" data-a="quitar" data-v="${i}" aria-label="Quitar fila ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table>${R[s.id].length ? '' : `<p class="vacio">Sin registros.</p>`}</div>${s.id === 'inversion' ? `<label class="corto">Los montos son con<select data-k="iva">${opc(IVA, R.iva)}</select></label>` : ''}<button class="btn" data-a="fila">Agregar ${s.fila}</button>${visibles(s).length < s.cols.length ? ' <button class="enlace" data-a="masCols">Mostrar más columnas</button>' : ''}${s.prueba && s.id !== 'fibra' && INFORME.filas(R, s.id).filter(f => f.res === 'Pendiente').length > 1 ? ' <button class="enlace" data-a="todosPasa">Marcar pendientes como «Pasa»</button>' : ''}${FOTO[s.id] ? '<p class="nota" id="confoto"></p>' : ''}<p class="nota">También puedes pegar celdas copiadas de Excel.</p></div>`,
     configs: () => `<div class="caja"><label class="chk"><input type="checkbox" data-claves ${R.ocultarClaves ? 'checked' : ''}>Ocultar contraseñas en el informe</label><p class="nota">Reconoce los formatos más comunes (MikroTik, Cisco y similares). Revisa siempre la vista previa. El texto original sí se conserva en tu copia.</p></div>` + R.configs.map((c, i) => `<div class="caja"><div class="campos"><label>Equipo o tema<input data-o="configs.${i}.t" value="${esc(c.t)}" placeholder="Router principal: firewall"></label><label>Explicación para el cliente<input data-o="configs.${i}.nota" value="${esc(c.nota)}"></label><label class="ancho">Configuración<textarea class="mono" spellcheck="false" rows="9" data-o="configs.${i}.texto">${esc(c.texto)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="configs.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="configs">Agregar configuración</button>',
     hallazgos: () => R.hallazgos.map((h, i) => `<div class="caja"><div class="campos"><label>Prioridad<select data-o="hallazgos.${i}.sev">${opc(SEV, h.sev)}</select></label><label>Hallazgo<input data-o="hallazgos.${i}.t" value="${esc(h.t)}"></label><label class="ancho">Descripción<textarea rows="3" data-o="hallazgos.${i}.d">${esc(h.d)}</textarea></label><label class="ancho">Acción recomendada<textarea rows="2" data-o="hallazgos.${i}.rec">${esc(h.rec)}</textarea></label></div><button class="btn s rojo" data-a="quitarO" data-v="hallazgos.${i}">Quitar</button></div>`).join('') + '<button class="btn pri" data-a="masO" data-v="hallazgos">Agregar hallazgo</button>',
-    fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Se reducen automáticamente para que el PDF no pese demasiado.</p></div><div class="gal">${R.fotos.map((f, i) => `<div class="caja"><img src="${esc(f.src)}" alt="Foto ${i + 1}"><label>Momento<select data-o="fotos.${i}.fase">${opc(FASES, f.fase)}</select></label><label>Descripción<input data-o="fotos.${i}.pie" value="${esc(f.pie)}"></label><div class="acc"><button class="btn s" data-a="sube" data-v="${i}" ${i ? '' : 'disabled'}>Mover antes</button><button class="btn s rojo" data-a="quitarO" data-v="fotos.${i}">Quitar</button></div></div>`).join('')}</div>`,
+    fotos: () => `<div class="caja"><label class="btn pri">Agregar fotos<input type="file" id="fotos" accept="image/*" multiple class="oculto"></label><p class="nota">Las fotos que tomes en cada punto, cámara o equipo aparecen aquí solas. Toca una para verla o editarla.</p></div>${INFORME.galeria(R).map(g => `<div class="caja">${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="album">${g.l.map(({ f, n, et }) => { const i = R.fotos.indexOf(f); return `<div><button data-a="verFoto" data-v="${i}" aria-label="Ver foto ${n}"><img data-mini="${i}" alt=""></button>${et ? `<b>${esc(et)}</b>` : ''}<input data-o="fotos.${i}.pie" value="${esc(f.pie)}" placeholder="${et ? 'Comentario (opcional)' : 'Descripción'}" aria-label="Descripción de la foto ${n}"></div>`; }).join('')}</div></div>`).join('')}`,
     firmas: () => `<div class="caja"><div class="campos">${campo('fechaEntrega', 'Fecha de entrega', 'date')}<label class="ancho">Observaciones de la entrega<textarea rows="3" data-k="obsEntrega">${esc(R.obsEntrega)}</textarea></label></div></div><div class="dos">${[['tecnico', 'Quien entrega'], ['cliente', 'Quien recibe'], ['visto', 'Visto bueno (opcional)']].map(([k, t]) => `<div class="caja"><h3>${t}</h3><div class="campos">${campo(`firmas.${k}.nombre`, 'Nombre')}${campo(`firmas.${k}.cargo`, 'Cargo')}</div><canvas class="firma" data-f="${k}" width="800" height="300" aria-label="Espacio para firmar: ${t}"></canvas><button class="btn s" data-a="borraFirma" data-v="${k}">Borrar firma</button></div>`).join('')}</div><p class="nota">Firma con el dedo o el ratón. Si lo dejas en blanco, queda la línea para firmar en papel. El visto bueno solo aparece si escribes un nombre o firmas.</p>`
   };
   function pintarSec() {
     const s = def(sec), p = $('#panel'); if (!s || !p) return;
     p.innerHTML = `${s.ayuda ? `<p class="nota">${s.ayuda}</p>` : ''}${PANEL[s.tipo](s)}<button class="enlace quitar-sec" data-a="quitarSec">Quitar este apartado del informe</button>`;
     contar();
+    minis(); conFoto();
     if (s.tipo === 'mapas') pintarMapa();
     if (s.tipo === 'firmas') document.querySelectorAll('.firma').forEach(firmar);
   }
@@ -205,12 +206,80 @@
     const u = URL.createObjectURL(file);
     try {
       const im = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = u; });
-      const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      const k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
       const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', .8);
+      return c.toDataURL('image/jpeg', .75);
     } finally { URL.revokeObjectURL(u); }
   }
+
+  /* ---------- Foto por fila y álbum ---------- */
+  const CAM = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5h4L8.5 5h7L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+  let ver = { l: [], p: 0, fila: null, s: '' };
+  const clave = f => f._k || (f._k = uid());
+  const fotosDe = (s, f) => f?._k ? R.fotos.filter(x => x.ref === s + '.' + f._k) : [];
+  function celdaFoto(s, i) {
+    const l = fotosDe(s.id, R[s.id][i]);
+    return l.length ? `<button class="mini" data-a="verFila" data-v="${i}" aria-label="Ver ${l.length} foto(s), fila ${i + 1}"><img data-mini="${R.fotos.indexOf(l[0])}" alt="">${l.length > 1 ? `<i>${l.length}</i>` : ''}</button>`
+      : `<label class="tomar" title="Agregar foto">${CAM}<span>Agregar foto</span><input type="file" accept="image/*" multiple class="oculto" data-foto="${i}" aria-label="Agregar foto, fila ${i + 1}"></label>`;
+  }
+  /* Miniaturas en memoria: evitan decodificar cada foto completa en las listas. */
+  const chicas = new WeakMap(); let turno = 0;
+  async function minis() {
+    const t = ++turno, pend = [];
+    document.querySelectorAll('img[data-mini]:not([src])').forEach(e => { const f = R.fotos[e.dataset.mini]; if (chicas.has(f)) e.src = chicas.get(f); else if (f) pend.push([e, f]); });
+    for (const [e, f] of pend) {
+      if (t !== turno) return;
+      try {
+        const im = new Image(); im.src = f.src; await im.decode();
+        const k = Math.min(1, 360 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); chicas.set(f, c.toDataURL('image/jpeg', .7));
+      } catch (x) { chicas.set(f, f.src); }
+      e.src = chicas.get(f);
+    }
+  }
+  function conFoto() { const e = $('#confoto'); if (!e) return; const l = INFORME.filas(R, sec), n = l.filter(f => fotosDe(sec, f).length).length; e.textContent = l.length ? `${n} de ${l.length} con foto. Las fotos pasan solas al registro fotográfico.` : ''; }
+  function celdasFoto() { const s = def(sec); if (!s || !FOTO[sec]) return; document.querySelectorAll('[data-fc]').forEach(e => { e.innerHTML = celdaFoto(s, +e.dataset.fc); }); minis(); conFoto(); }
+  async function agregarFotos(files, fila) {
+    if (!files.length) return;
+    const r = R, s = sec, ref = fila ? s + '.' + clave(fila) : ''; let mal = 0, n = 0;
+    for (const f of files) {
+      aviso(files.length > 1 ? `Agregando foto ${n + mal + 1} de ${files.length}…` : 'Agregando foto…');
+      try { r.fotos.push({ src: await reducir(f), pie: '', fase: 'General', ref }); n++; } catch (x) { mal++; }
+    }
+    if (n && !r.sec.includes('fotos')) r.sec.push('fotos');
+    if (R !== r) { r.mod = Date.now(); await ALMACEN.guardar(r); NUBE.pronto(); return; }
+    if (n) cambio();
+    if ($('#foto')?.open && ver.fila === fila && fila) { ver.l = fotosDe(ver.s, fila); ver.p = ver.l.length - 1; pintarFoto(); }
+    else if (modo === 'editar') { if (sec === 'fotos') pintarSec(); else celdasFoto(); }
+    aviso(mal ? `${mal} archivo(s) no se pudieron leer. Usa JPG o PNG.` : n > 1 ? n + ' fotos agregadas' : 'Foto agregada', mal);
+  }
+  function abrirFoto(l, p, fila) {
+    let d = $('#foto');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'foto'; d.setAttribute('aria-label', 'Foto'); document.body.append(d);
+      d.addEventListener('close', () => { d.innerHTML = ''; if (R && modo === 'editar') { if (sec === 'fotos') pintarSec(); else celdasFoto(); } });
+      d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    }
+    ver = { l, p, fila, s: sec }; pintarFoto(); if (!d.open) d.showModal();
+  }
+  function pintarFoto() {
+    const d = $('#foto'), f = ver.l[ver.p]; if (!f) return d.close();
+    const i = R.fotos.indexOf(f), n = ver.l.length;
+    const op = SECCIONES.filter(s => FOTO[s.id] && (R.sec.includes(s.id) || f.ref.startsWith(s.id + '.')) && R[s.id].length).map(s => `<optgroup label="${s.t}">${R[s.id].map((x, j) => `<option value="${s.id}#${j}" ${x._k && f.ref === s.id + '.' + x._k ? 'selected' : ''}>${esc(INFORME.etiqueta(s.id, x))}</option>`).join('')}</optgroup>`).join('');
+    d.innerHTML = `<div class="f-cab"><b>Foto ${ver.p + 1} de ${n}</b><button class="btn s" data-a="cerrarFoto">Listo</button></div>
+      <div class="f-img"><img src="${esc(f.src)}" alt="">${n > 1 ? `<button data-a="otra" data-v="-1" aria-label="Foto anterior" ${ver.p ? '' : 'disabled'}>‹</button><button data-a="otra" data-v="1" aria-label="Foto siguiente" ${ver.p < n - 1 ? '' : 'disabled'}>›</button>` : ''}</div>
+      <div class="f-pie"><div class="campos"><label>Descripción<input data-o="fotos.${i}.pie" value="${esc(f.pie)}" placeholder="Opcional"></label><label>Momento<select data-o="fotos.${i}.fase">${opc(FASES, f.fase)}</select></label>${op ? `<label class="ancho">Corresponde a<select id="refFoto"><option value="">Foto general del trabajo</option>${op}</select></label>` : ''}</div>
+      <div class="acc">${ver.fila ? '<label class="btn">Agregar otra<input type="file" id="otraFoto" accept="image/*" multiple class="oculto"></label>' : ''}${!f.ref && ver.p && !ver.l[ver.p - 1].ref ? '<button class="btn" data-a="sube">Mover antes</button>' : ''}<button class="btn rojo" data-a="quitarFoto">Quitar foto</button></div></div>`;
+  }
+  const ACC_FOTOS = () => ({
+    verFila(i) { const f = R[sec][+i]; abrirFoto(fotosDe(sec, f), 0, f); },
+    verFoto(i) { const l = INFORME.galeria(R).flatMap(g => g.l.map(x => x.f)); abrirFoto(l, l.indexOf(R.fotos[+i]), null); },
+    otra(n) { ver.p = Math.min(ver.l.length - 1, Math.max(0, ver.p + +n)); pintarFoto(); },
+    cerrarFoto() { $('#foto').close(); },
+    sube() { const a = ver.l[ver.p - 1], b = ver.l[ver.p], i = R.fotos.indexOf(a), j = R.fotos.indexOf(b); R.fotos[i] = b; R.fotos[j] = a; ver.l[ver.p - 1] = b; ver.l[ver.p] = a; ver.p--; cambio(); pintarFoto(); },
+    quitarFoto() { if (!confirm('¿Quitar esta foto del informe?')) return; const f = ver.l[ver.p]; R.fotos.splice(R.fotos.indexOf(f), 1); ver.l.splice(ver.p, 1); ver.p = Math.max(0, Math.min(ver.p, ver.l.length - 1)); cambio(); pintarFoto(); }
+  });
 
   /* ---------- Mapas de red ---------- */
   PANEL.mapas = () => {
@@ -311,7 +380,7 @@
       await NUBE.salir(); if (u) await ALMACEN.vaciar(u);  await pintarLista();
     },
     async mover() {
-      const D = ALMACEN.de(null), ya = new Set((await ALMACEN.lista()).map(r => r.id)); let n = 0;
+      const D = ALMACEN.de(null), ya = new Set((await ALMACEN.indice()).map(r => r.id)); let n = 0;
       for (const x of await D.lista()) { const viejo = x.id, r = normalizar(x); if (r) { if (ya.has(r.id)) r.id = uid(); await ALMACEN.guardar(r); n++; await D.borrar(viejo); } }
       await pintarLista(); aviso(n + ' informe(s) pasados a tu cuenta'); NUBE.sincronizar();
     },
@@ -327,7 +396,7 @@
       R = r; paso = 1; sec = ''; await guardar(); pintarEditor(); aviso('Copia creada sin fotos, firmas ni mediciones');
     },
     async borrar(id) { const r = listado.find(x => x.id === id); if (confirm(`¿Eliminar ${r.numero} de ${r.cliente.empresa || 'sin cliente'}? No se puede deshacer.`)) { await ALMACEN.borrar(id); pintarLista(); NUBE.pronto(); } },
-    copia(id) { const r = listado.find(x => x.id === id); bajar(archivo(r) + '.json', { informes: [r] }); },
+    async copia(id) { const r = normalizar(await ALMACEN.leer(id)); bajar(archivo(r) + '.json', { informes: [r] }); },
     async copiaTodo() { const l = await ALMACEN.lista(); if (!l.length) return aviso('Aún no tienes informes.'); bajar('informes-' + hoy() + '.json', { informes: l }); },
     async paso(n) {
       n = +n; mi = 0; ms = null; uniendo = mas = false;
@@ -346,17 +415,26 @@
     redactar() { if (!R.resumen.trim() || confirm('¿Reemplazar el resumen actual?')) { R.resumen = INFORME.redactar(R); cambio(); pintarSec(); } },
     norma() { const v = $('#otraNorma').value.trim(); if (v && !R.normas.includes(v)) { R.normas.push(v); cambio(); pintarSec(); } },
     fila() { const s = def(sec), u = R[sec].at(-1), n = filaNueva(s); if (u) s.cols.forEach(c => { if (c.op && !['res', 'estado'].includes(c.k)) n[c.k] = u[c.k]; }); R[sec].push(n); cambio(); pintarSec(); document.querySelector('#panel tbody tr:last-child input').focus(); },
-    quitar(i) { R[sec].splice(+i, 1); cambio(); pintarSec(); },
+    quitar(i) {
+      const f = R[sec][+i], l = fotosDe(sec, f);
+      if (l.length && !confirm(`Esta fila tiene ${l.length} foto(s), que también se quitarán. ¿Continuar?`)) return;
+      R.fotos = R.fotos.filter(x => !l.includes(x)); R[sec].splice(+i, 1); cambio(); pintarSec();
+    },
+    todosPasa() {
+      const l = INFORME.filas(R, sec).filter(f => f.res === 'Pendiente');
+      if (!confirm(`Se marcarán ${l.length} como «Pasa». Hazlo solo si ya los probaste. ¿Continuar?`)) return;
+      l.forEach(f => f.res = 'Pasa'); cambio(); pintarSec();
+    },
+    ...ACC_FOTOS(),
     generar() {
       const n = +$('#gN').value, de = +$('#gDe').value, pan = $('#gPan').value.trim();
       if (!Number.isInteger(n) || n < 1 || n > 500 || !Number.isInteger(de) || de < 0) return aviso('Escribe una cantidad entre 1 y 500 y un número inicial válido.', true);
-      const s = def('puntos'), pre = $('#gPre').value, d = Math.max(2, String(de + n - 1).length);
-      for (let i = 0; i < n; i++) R.puntos.push({ ...filaNueva(s), id: pre + String(de + i).padStart(d, '0'), ubi: $('#gUbi').value.trim(), panel: pan ? `${pan} / ${de + i}` : '', cat: $('#gCat').value });
-      cambio(); pintarSec(); aviso(n + ' puntos creados');
+      const s = def(sec), g = s.gen, pre = $('#gPre').value, d = Math.max(2, String(de + n - 1).length);
+      for (let i = 0; i < n; i++) R[sec].push({ ...filaNueva(s), id: pre + String(de + i).padStart(d, '0'), ubi: $('#gUbi').value.trim(), [g.pan]: pan ? `${pan} / ${de + i}` : '', [g.sel]: $('#gSel').value });
+      cambio(); pintarSec(); aviso(`${n} ${s.fila}s creados`.replace('cámaras creados', 'cámaras creadas'));
     },
     masO(k) { R[k].push(k === 'configs' ? { t: '', nota: '', texto: '' } : { sev: 'Medio', t: '', d: '', rec: '' }); cambio(); pintarSec(); },
-    quitarO(v) { const [k, i] = v.split('.'), o = R[k][i]; if ((k === 'fotos' || o.t || o.texto || o.d) && !confirm('¿Quitar este elemento?')) return; R[k].splice(+i, 1); cambio(); pintarSec(); },
-    sube(i) { i = +i; [R.fotos[i - 1], R.fotos[i]] = [R.fotos[i], R.fotos[i - 1]]; cambio(); pintarSec(); },
+    quitarO(v) { const [k, i] = v.split('.'), o = R[k][i]; if ((o.t || o.texto || o.d) && !confirm('¿Quitar este elemento?')) return; R[k].splice(+i, 1); cambio(); pintarSec(); },
     ...ACC_MAPA(),
     borraFirma(k) { R.firmas[k].img = ''; cambio(); pintarSec(); }
   };
@@ -392,17 +470,15 @@
       return;
     }
     if ('claves' in d) { R.ocultarClaves = t.checked; return cambio(); }
-    if (t.id === 'fotos') {
-      const r = R; let mal = 0;
-      for (const f of [...t.files]) { try { r.fotos.push({ src: await reducir(f), pie: '', fase: 'General' }); } catch (x) { mal++; } }
-      if (R === r) { cambio(); if (modo === 'editar' && sec === 'fotos') pintarSec(); } else await ALMACEN.guardar(r);
-      if (mal) aviso(`${mal} archivo(s) no se pudieron leer. Usa JPG o PNG.`, true);
-    }
+    if (t.id === 'fotos') return agregarFotos([...t.files], null);
+    if (d.foto) return agregarFotos([...t.files], R[sec][+d.foto]);
+    if (t.id === 'otraFoto') return agregarFotos([...t.files], ver.fila);
+    if (t.id === 'refFoto') { const [k, i] = t.value.split('#'); ver.l[ver.p].ref = k ? k + '.' + clave(R[k][+i]) : ''; cambio(); return pintarFoto(); }
     if (t.id === 'imp' && t.files[0]) {
       try {
         const j = JSON.parse(await t.files[0].text()), l = (Array.isArray(j.informes) ? j.informes : []).map(normalizar).filter(Boolean);
         if (!l.length) throw new Error('sin informes');
-        const ya = new Set((await ALMACEN.lista()).map(r => r.id)), rep = l.filter(r => ya.has(r.id)).length;
+        const ya = new Set((await ALMACEN.indice()).map(r => r.id)), rep = l.filter(r => ya.has(r.id)).length;
         if (rep && !confirm(`${rep} informe(s) ya existen aquí y se reemplazarán por los de la copia. ¿Continuar?`)) { t.value = ''; return; }
         for (const r of l) await ALMACEN.guardar(r);
         await pintarLista(); NUBE.pronto(); aviso(l.length + ' informe(s) importados');

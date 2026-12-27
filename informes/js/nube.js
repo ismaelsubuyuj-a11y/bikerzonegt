@@ -34,7 +34,7 @@ window.NUBE = (function () {
       const p = await partes(o[k]);
       if (!subidas.has(p.nombre)) {
         const { error } = await sb.storage.from(BUCKET).upload(`${uid()}/${r.id}/${p.nombre}`, p.blob, { contentType: p.tipo, upsert: false });
-        if (error && !(String(error.statusCode) === '409' || /exists/i.test(error.message))) throw error;
+        if (error && !(String(error.statusCode) === '409' || /exists/i.test(error.message))) throw Object.assign(error, { subidas: [...subidas] });
         subidas.add(p.nombre);
       }
       o[k] = 'nube:' + p.nombre;
@@ -85,7 +85,8 @@ window.NUBE = (function () {
       return A.ajustar(id, () => ({ meta: null }));
     }
     const r = await A.leer(id); if (!r) return A.ajustar(id, () => ({ meta: null }));
-    const { datos, subidas } = await separar(r, m.subidas);
+    /* Si se corta a medias, se recuerda qué fotos ya subieron para no repetirlas. */
+    const { datos, subidas } = await separar(r, m.subidas).catch(async e => { if (e.subidas) await A.ajustar(id, (x, y) => y && { meta: { ...y, subidas: e.subidas } }); throw e; });
     await A.ajustar(id, (x, y) => y && { meta: { ...y, env: r.mod, subidas } });
     const fila = { numero: r.numero, cliente: r.cliente.empresa, estado: r.estado, datos };
     let rev = null;

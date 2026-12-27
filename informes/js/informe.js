@@ -4,7 +4,24 @@ window.INFORME = (function () {
   const num = v => { const s = String(v ?? '').trim().replace(',', '.'); return s && isFinite(s) ? +s : null; };
   const dinero = v => { const s = String(v ?? '').replace(/^\s*Q/i, '').replace(/[,\s]/g, ''); return s && isFinite(s) ? +s : null; };
   const fmt = v => v === null ? '' : v.toLocaleString('es-GT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const filas = (r, id) => (r[id] || []).filter(f => def(id).cols.some(c => !c.op && !c.calc && String(f[c.k] ?? '').trim()));
+  const filas = (r, id) => (r[id] || []).filter(f => def(id).cols.some(c => !c.op && !c.calc && String(f[c.k] ?? '').trim()) || (f._k && r.fotos.some(x => x.ref === id + '.' + f._k)));
+
+  /* ---- Fotos enlazadas: foto.ref = «sección.clave de la fila» ---- */
+  const etiqueta = (id, f) => DATOS.FOTO[id].map(k => String(f[k] ?? '').trim()).filter(Boolean).join(', ') || `${def(id).fila[0].toUpperCase() + def(id).fila.slice(1)} sin nombre`;
+  /* Todas las fotos en el orden en que se imprimen, agrupadas por sección. */
+  function galeria(r) {
+    const por = new Map(), g = [], ya = new Set(), O = DATOS.FASES;
+    r.fotos.forEach(f => { if (f.ref) por.set(f.ref, [...(por.get(f.ref) || []), f]); });
+    let n = 0;
+    DATOS.SECCIONES.filter(s => DATOS.FOTO[s.id]).forEach(s => {
+      const l = [];
+      (r[s.id] || []).forEach(x => { if (x._k) (por.get(s.id + '.' + x._k) || []).slice().sort((a, b) => O.indexOf(a.fase) - O.indexOf(b.fase)).forEach(f => { if (!ya.has(f)) { ya.add(f); l.push({ f, n: ++n, et: etiqueta(s.id, x) }); } }); });
+      if (l.length) g.push({ id: s.id, t: s.t, l });
+    });
+    const l = r.fotos.filter(f => !ya.has(f)).map(f => ({ f, n: ++n, et: '' }));
+    if (l.length) g.push({ id: '', t: g.length ? 'Otras fotografías' : '', l });
+    return g;
+  }
   const total = (r, s) => filas(r, s.id).reduce((a, f) => a + (s.cols.find(c => c.k === s.total[0]).calc(f) || 0), 0);
   const sinDato = (r, s) => filas(r, s.id).filter(f => s.cols.find(c => c.calc).calc(f) === null).length;
   const rotulo = (r, s) => s.total[1] + (sinDato(r, s) ? ` parcial, ${sinDato(r, s)} por definir` : '');
@@ -55,8 +72,10 @@ window.INFORME = (function () {
     tabla(r, s) {
       const f = filas(r, s.id);
       /* Las columnas sin ningún dato no se imprimen. */
-      const val = (x, c) => c.calc ? fmt(c.calc(x)) : s.id === 'inversion' && c.k === 'pre' && dinero(x.pre) !== null ? fmt(dinero(x.pre)) : c.k === 'fecha' ? String(x.fecha || '').split('-').reverse().join('/') : x[c.k];
-      const cols = s.cols.filter(c => f.some(x => String(val(x, c) ?? '').trim()));
+      const nf = new Map();
+      if (DATOS.FOTO[s.id] && r.sec.includes('fotos')) galeria(r).find(g => g.id === s.id)?.l.forEach(({ f, n }) => nf.set(f.ref, [...(nf.get(f.ref) || []), n]));
+      const val = (x, c) => c.foto ? (nf.get(s.id + '.' + x._k) || []).join(', ') : c.calc ? fmt(c.calc(x)) : s.id === 'inversion' && c.k === 'pre' && dinero(x.pre) !== null ? fmt(dinero(x.pre)) : c.k === 'fecha' ? String(x.fecha || '').split('-').reverse().join('/') : x[c.k];
+      const cols = [...s.cols, ...(nf.size ? [{ k: '_f', l: 'Foto', w: 8, foto: true }] : [])].filter(c => f.some(x => String(val(x, c) ?? '').trim()));
       const w = cols.reduce((a, c) => a + c.w, 0);
       let h = '';
       if (PROBADAS.some(p => p[0] === s.id)) {
@@ -68,7 +87,7 @@ window.INFORME = (function () {
     },
     configs: r => r.configs.filter(c => c.texto.trim()).map(c => `<div class="cfg"><h3>${esc(c.t || 'Configuración')}</h3>${c.nota ? `<p>${esc(c.nota)}</p>` : ''}<pre>${esc(r.ocultarClaves ? ocultar(c.texto) : c.texto)}</pre></div>`).join('') + (r.ocultarClaves && r.configs.some(c => tieneClaves(c.texto)) ? '<p class="pie-nota">Las credenciales se omiten en este documento por seguridad.</p>' : ''),
     hallazgos: r => r.hallazgos.filter(h => h.t.trim() || h.d.trim()).sort((a, b) => DATOS.SEV.indexOf(a.sev) - DATOS.SEV.indexOf(b.sev)).map(h => `<div class="hall"><h3>${chip(h.sev)} ${esc(h.t)}</h3>${texto(h.d)}${h.rec.trim() ? `<div class="rec"><b>Acción recomendada</b>${texto(h.rec)}</div>` : ''}</div>`).join(''),
-    fotos: r => '<div class="fotos">' + r.fotos.map((f, i) => `<figure><img src="${esc(f.src)}" alt=""><figcaption><b>Foto ${i + 1}${f.fase !== 'General' ? ' · ' + esc(f.fase) : ''}</b> ${esc(f.pie)}</figcaption></figure>`).join('') + '</div>',
+    fotos: r => galeria(r).map(g => `${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="fotos${r.fotos.length > 12 ? ' tres' : ''}">${g.l.map(({ f, n, et }) => `<figure><img src="${esc(f.src)}" alt=""><figcaption><b>Foto ${n}${f.fase !== 'General' ? ' · ' + esc(f.fase) : ''}</b> ${esc([et, f.pie.trim()].filter(Boolean).join('. '))}</figcaption></figure>`).join('')}</div>`).join(''),
     firmas: (r, s, em) => `<p>Las partes dejan constancia de la entrega de este informe${r.fechaEntrega ? ' el ' + fecha(r.fechaEntrega) : ''}.</p>${r.obsEntrega.trim() ? '<h3>Observaciones de la entrega</h3>' + texto(r.obsEntrega) : ''}<div class="firmas">` +
       [['tecnico', 'Entrega', em.nombre], ['cliente', 'Recibe conforme', r.cliente.empresa], ['visto', 'Visto bueno', r.cliente.empresa]].filter(([k]) => k !== 'visto' || r.firmas.visto.nombre.trim() || r.firmas.visto.img).map(([k, rol, emp]) => { const f = r.firmas[k]; return `<div><div class="trazo">${f.img ? `<img src="${esc(f.img)}" alt="Firma">` : ''}</div><b>${esc(f.nombre || (k === 'tecnico' ? r.tecnico : k === 'cliente' ? r.cliente.contacto : '') || ' ')}</b><span>${esc(f.cargo || (k === 'cliente' ? r.cliente.cargo : ''))}</span><span>${rol} · ${esc(emp)}</span></div>`; }).join('') + '</div>'
   };
@@ -129,7 +148,7 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
       if (g) a.push(['mapas', `«${t}»: ${g} conexión(es) sugeridas sin confirmar.`]);
       if (u) a.push(['mapas', `«${t}»: ${u} equipo(s) sin conexión.`]);
     });
-    if (on('fotos')) { const n = r.fotos.filter(f => !f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
+    if (on('fotos')) { const n = galeria(r).filter(g => !g.id).flatMap(g => g.l).filter(x => !x.f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
     const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s));
     if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => s.corto || s.t).join(', ')}.`]);
     return a;
@@ -138,12 +157,12 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
   /* Resumen redactado solo con lo que está registrado. */
   function redactar(r) {
     const o = [`Se presenta el informe del trabajo${r.proyecto ? ' «' + r.proyecto + '»' : ''}${r.cliente.empresa ? ' realizado para ' + r.cliente.empresa : ''}${r.sitio ? ' en ' + r.sitio : ''}.`];
-    PROBADAS.filter(p => r.sec.includes(p[0])).forEach(([id, t]) => { const c = contar(r, id); if (c.total) o.push(`- ${t}: ${c.total} registrados; ${c.Pasa} pasan, ${c.Falla} fallan y ${c.Pendiente} están sin resultado.`); });
+    PROBADAS.filter(p => r.sec.includes(p[0])).forEach(([id, t]) => { const c = contar(r, id); if (c.total) o.push(`- ${t}: ${c.total} en total; ${c.Pasa} pasan, ${c.Falla} fallan y ${c.Pendiente} están sin resultado.`); });
     [['equipos', 'Equipos documentados'], ['vlans', 'Redes o VLAN documentadas'], ['wifi', 'Redes inalámbricas documentadas']].forEach(([id, t]) => { const n = filas(r, id).length; if (r.sec.includes(id) && n) o.push(`- ${t}: ${n}.`); });
     DATOS.SECCIONES.filter(s => s.total && r.sec.includes(s.id) && filas(r, s.id).length).forEach(s => o.push(`- ${rotulo(r, s)}: ${conTotal(s, total(r, s))}.`));
     const h = r.hallazgos.filter(x => x.t.trim() || x.d.trim());
     if (r.sec.includes('hallazgos') && h.length) o.push(`- Hallazgos: ${h.length}, de los cuales ${h.filter(x => x.sev === 'Crítico' || x.sev === 'Alto').length} son de prioridad crítica o alta.`);
     return o.join('\n');
   }
-  return { vacia, filas, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
+  return { vacia, filas, galeria, etiqueta, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
 })();

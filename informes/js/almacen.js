@@ -29,6 +29,8 @@ window.ALMACEN = (function () {
   const pide = (q, fn) => { q.onsuccess = () => fn(q.result); };
   const de = uid => ({
     lista: () => tx(uid, 'readonly', (i, m, r) => pide(i.getAll(), r)),
+    /* Lista sin imágenes: con muchas fotos, cargar todo agotaría la memoria del teléfono. */
+    indice: () => tx(uid, 'readonly', (i, m, r) => { const l = []; pide(i.openCursor(), c => { if (!c) return r(l); const { fotos, mapas, firmas, ...x } = c.value; l.push(x); c.continue(); }); }),
     leer: id => tx(uid, 'readonly', (i, m, r) => pide(i.get(id), r)),
     metas: () => tx(uid, 'readonly', (i, m, r) => pide(m.getAll(), r)),
     guardar: x => tx(uid, 'readwrite', (i, m) => { i.put(x); pide(m.get(x.id), y => m.put({ ...(y || { id: x.id, base: null }), sucio: true, borrado: false })); }),
@@ -44,7 +46,7 @@ window.ALMACEN = (function () {
   const clave = () => 'inf-empresa' + (uid ? '-' + uid : '');
   return {
     de, get uid() { return uid; }, usar(u) { uid = u || null; },
-    lista: () => de(uid).lista(), leer: id => de(uid).leer(id), guardar: r => de(uid).guardar(r), borrar: id => de(uid).borrar(id),
+    lista: () => de(uid).lista(), indice: () => de(uid).indice(), leer: id => de(uid).leer(id), guardar: r => de(uid).guardar(r), borrar: id => de(uid).borrar(id),
     async vaciar(u) {
       const n = nombre(u), d = await abrir(u); d.close(); abiertas.delete(n); localStorage.removeItem('inf-empresa-' + u);
       await new Promise(ok => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => ok(); });
