@@ -41,7 +41,7 @@ window.confirmar = (titulo, texto, boton = 'Eliminar') => new Promise(ok => {
 });
 window.error = e => {
   const m = String(e?.message || e || '');
-  if (/failed to fetch|network|load failed/i.test(m)) return 'Sin conexión. Revise su internet e intente de nuevo.';
+  if (/failed to fetch|network|load failed/i.test(m)) return 'Sin conexión con el servicio. Revise su internet e intente de nuevo.';
   if (e?.code === '23505') return 'Ese código ya existe.';
   if (e?.code === '42501' || /jwt|row-level/i.test(m)) return 'Su sesión no tiene permiso para este cambio. Vuelva a ingresar.';
   return 'No se pudo completar. ' + m;
