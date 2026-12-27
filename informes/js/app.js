@@ -2,7 +2,7 @@
   const { CLASIF, IVA, FOTO, SECCIONES, NORMAS, PLANTILLAS, SEV, FASES } = DATOS, { esc, num } = INFORME;
   const $ = s => document.querySelector(s), vista = $('#vista'), barra = $('#barra');
   let mi = 0, ms = null, uniendo = false;
-  let R = null, sec = '', paso = 1, mas = false, modo = 'lista', reloj = null, listado = [];
+  let R = null, sec = '', paso = 1, mas = false, modo = 'lista', reloj = null, listado = [], pant = 0;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const def = id => SECCIONES.find(s => s.id === id);
@@ -72,17 +72,21 @@
   const TIT = 'Informes técnicos · Conéctate';
   const logo = () => `<button class="marca" data-a="inicio" aria-label="Ir al inicio"><img src="${window.LOGO}" alt="Conéctate"><b>Informes técnicos</b></button>`;
   function pintarPortada() {
-    modo = 'portada'; R = null; document.title = TIT;
+    pant++; modo = 'portada'; R = null; document.title = TIT;
     barra.innerHTML = logo() + '<button class="btn pri" data-a="cuenta">Iniciar sesión</button>';
     vista.innerHTML = PORTADA.html(normalizar);
   }
   /* Sin cuenta no hay informes: se muestra la presentación. */
   async function pintarLista() {
     const u = NUBE.cuenta(); if (!u) return pintarPortada();
-    modo = 'lista'; R = null; ALMACEN.usar(u); document.title = TIT;
+    /* Si mientras se lee la lista se abre otra pantalla, no debe taparla. */
+    const mia = ++pant; modo = 'lista'; R = null; ALMACEN.usar(u); document.title = TIT;
     let sueltos = 0;
-    try { listado = (await ALMACEN.indice()).map(normalizar).filter(Boolean).sort((a, b) => b.mod - a.mod); sueltos = (await ALMACEN.de(null).indice()).length; }
-    catch (e) { console.error(e); listado = []; aviso('Este navegador no permite guardar datos. Prueba fuera del modo privado.', true); }
+    let nueva = [];
+    try { nueva = (await ALMACEN.indice()).map(normalizar).filter(Boolean).sort((a, b) => b.mod - a.mod); sueltos = (await ALMACEN.de(null).indice()).length; }
+    catch (e) { console.error(e); aviso('Este navegador no permite guardar datos. Prueba fuera del modo privado.', true); }
+    if (mia !== pant) return;
+    listado = nueva;
     barra.innerHTML = logo() + '<button class="btn" data-a="cuenta">Mi cuenta</button>';
     vista.innerHTML = `<div class="cont">
       <h1>¿Qué informe vas a hacer?</h1>
@@ -101,7 +105,7 @@
 
   /* ---------- Cuenta ---------- */
   function pintarCuenta(e) {
-    modo = 'cuenta'; barra.innerHTML = logo();
+    pant++; modo = 'cuenta'; barra.innerHTML = logo();
     const u = NUBE.cuenta(); if (u) ALMACEN.usar(u);
     const em = ALMACEN.empresa(), c = (k, l) => `<label>${l}<input data-e="${k}" value="${esc(em[k])}"></label>`;
     vista.innerHTML = `<div class="cont angosto">` + (e === 'clave' ? `<h1>Nueva contraseña</h1><form class="caja uno" data-form="clave"><label>Contraseña nueva<input type="password" name="p" minlength="8" autocomplete="new-password" required></label><button class="btn pri">Guardar contraseña</button></form>`
@@ -144,7 +148,7 @@
     return n || 'Listo';
   }
   function pintarEditor() {
-    modo = 'editar'; barraEditor();
+    pant++; modo = 'editar'; barraEditor();
     const pie = `<div class="pasos">${paso > 1 ? `<button class="btn" data-a="paso" data-v="${paso - 1}">Atrás</button>` : '<span></span>'}<button class="btn pri" data-a="paso" data-v="${paso + 1}">Siguiente: ${PASOS[paso]}</button></div>`;
     if (paso === 1) { vista.innerHTML = `<div class="cont medio"><h1>Datos del trabajo</h1>${PANEL.general()}${pie}</div>`; return; }
     const l = lasDe(paso), si = l.filter(s => R.sec.includes(s.id)), no = l.filter(s => !R.sec.includes(s.id));
@@ -180,7 +184,7 @@
   function contar() { const c = sec && $(`[data-cuenta="${sec}"]`); if (c) c.textContent = cuenta(def(sec)); }
 
   function pintarVista() {
-    modo = 'ver'; barraEditor();
+    pant++; modo = 'ver'; barraEditor();
     const em = ALMACEN.empresa(), p = INFORME.revisar(R), fin = R.estado === 'Final';
     vista.innerHTML = `<div class="revision ${p.length ? '' : 'ok'}"><h1>${p.length ? 'Revisa esto antes de entregar' : 'Todo listo para entregar'}</h1>${p.length ? '<ul>' + p.map(x => `<li><button data-a="sec" data-v="${x[0]}">${esc(x[1])}</button></li>`).join('') + '</ul>' : ''}<div class="acc">${fin ? '<button class="btn pri" data-a="pdf">Descargar PDF</button><button class="btn" data-a="borrador">Volver a borrador</button>' : '<button class="btn pri" data-a="entregar">Descargar PDF final</button><button class="btn" data-a="pdf">Descargar borrador</button>'}</div><p class="nota">En la ventana que se abre, elige «Guardar como PDF».</p></div><div class="hojas">${INFORME.html(R, em)}</div>`;
     let st = $('#pagina'); if (!st) { st = document.createElement('style'); st.id = 'pagina'; document.head.append(st); }
