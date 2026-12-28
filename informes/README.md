@@ -34,6 +34,7 @@ El texto completo de las configuraciones, contraseñas incluidas, se guarda en l
 - En **Entregar** o en el menú de cada informe, **Compartir vista previa** crea un enlace de solo lectura (`vista.html#código`) que vence en 7, 15 o 30 días, con PIN opcional.
 - Al enlace se publica una copia aparte, sin firmas ni las contraseñas que se reconocen, y se actualiza después de cada guardado en la nube. El original nunca se expone.
 - Las observaciones y el visto bueno llegan dentro del informe. El visto bueno no sustituye la firma de recibido.
+- **Firma de recibido**: si se activa, el informe pasa a Final y quien abre el enlace puede firmarlo. La firma queda ligada al contenido exacto que se mostró: si el informe cambia, se avisa y hay que firmar de nuevo. **Poner en el informe** la coloca en «Recibe conforme» con fecha y hora.
 - El visitante no toca las tablas: entra por la función `vista-informe`, que valida código, vencimiento y PIN (5 intentos, 15 minutos de bloqueo).
 
 ## Preparar Supabase (una sola vez)

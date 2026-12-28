@@ -172,3 +172,52 @@ begin
 end $$;
 revoke all on function public.informe_vista(text, text, text, bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.informe_vista(text, text, text, bigint, jsonb) to service_role;
+
+/* ==================== Firma de recibido ==================== */
+/* Firma de recibido desde el enlace. «huella» identifica el contenido exacto que se revisó o firmó. */
+alter table public.informes_compartidos add column firma boolean not null default false, add column huella text not null default '' check (huella ~ '^([0-9a-f]{64})?$');
+alter table public.informes_observaciones add column cargo text not null default '' check (char_length(cargo) <= 120), add column img text check (char_length(img) < 200000 and img ~ '^data:image/png;base64,iVBORw0KGgo'), add column huella text not null default '' check (huella ~ '^([0-9a-f]{64})?$');
+alter table public.informes_observaciones drop constraint informes_observaciones_tipo_check, drop constraint informes_observaciones_check;
+alter table public.informes_observaciones add constraint informes_observaciones_tipo_check check (tipo in ('observacion', 'visto', 'firma')),
+  add constraint informes_observaciones_check check ((tipo <> 'observacion' or texto <> '') and ((tipo = 'firma') = (img is not null)));
+grant insert (firma, huella), update (firma, huella) on public.informes_compartidos to authenticated;
+
+create or replace function public.informe_vista(p_token text, p_pin text, p_accion text, p_mod bigint, p_obs jsonb) returns jsonb language plpgsql set search_path = '' as $$
+declare c public.informes_compartidos; n int; obs jsonb; abierta boolean;
+begin
+  select * into c from public.informes_compartidos where token = p_token for update;
+  if not found or c.vence < now() then return '{"e":"no"}'; end if;
+  if c.pin_hash is not null then
+    if c.bloqueado > now() then return '{"e":"bloqueado"}'; end if;
+    if coalesce(p_pin, '') = '' then return '{"e":"pin"}'; end if;
+    if encode(sha256(convert_to(c.token || ':' || p_pin, 'UTF8')), 'hex') <> c.pin_hash then
+      update public.informes_compartidos set intentos = case when c.intentos >= 4 then 0 else c.intentos + 1 end, bloqueado = case when c.intentos >= 4 then now() + interval '15 minutes' end where token = p_token;
+      return case when c.intentos >= 4 then '{"e":"bloqueado"}'::jsonb else '{"e":"mal"}'::jsonb end;
+    end if;
+    if c.intentos > 0 then update public.informes_compartidos set intentos = 0, bloqueado = null where token = p_token; end if;
+  end if;
+  /* Solo se firma un informe final, y si el autor lo pidió */
+  abierta := c.firma and c.huella <> '' and coalesce(c.datos->>'estado', '') = 'Final';
+  if p_accion in ('comentar', 'firmar') then
+    if p_accion = 'firmar' then
+      if not abierta then return '{"e":"sinfirma"}'; end if;
+      if coalesce(p_obs->>'huella', '') <> c.huella then return '{"e":"cambio"}'; end if;
+      if exists (select 1 from public.informes_observaciones where user_id = c.user_id and informe_id = c.informe_id and tipo = 'firma' and huella = c.huella) then return '{"e":"firmado"}'; end if;
+    end if;
+    select count(*) into n from public.informes_observaciones where user_id = c.user_id and informe_id = c.informe_id;
+    if n >= 300 then return '{"e":"lleno"}'; end if;
+    select count(*) into n from public.informes_observaciones where user_id = c.user_id and informe_id = c.informe_id and creado > now() - interval '1 minute';
+    if n >= 8 then return '{"e":"espera"}'; end if;
+    insert into public.informes_observaciones (user_id, informe_id, tipo, seccion, autor, cargo, texto, img, mod, huella)
+      values (c.user_id, c.informe_id, case when p_accion = 'firmar' then 'firma' when p_obs->>'tipo' = 'visto' then 'visto' else 'observacion' end, coalesce(p_obs->>'seccion', 'general'), trim(p_obs->>'autor'), trim(coalesce(p_obs->>'cargo', '')), trim(coalesce(p_obs->>'texto', '')),
+        case when p_accion = 'firmar' then p_obs->>'img' end, coalesce((p_obs->>'mod')::bigint, 0), coalesce(p_obs->>'huella', ''));
+  elsif p_accion = 'abrir' then
+    update public.informes_compartidos set aperturas = aperturas + 1, ultima = now() where token = p_token;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'tipo', o.tipo, 'seccion', o.seccion, 'autor', o.autor, 'cargo', o.cargo, 'texto', o.texto, 'mod', o.mod, 'huella', o.huella, 'resuelta', o.resuelta, 'creado', o.creado) order by o.creado), '[]') into obs
+    from public.informes_observaciones o where o.user_id = c.user_id and o.informe_id = c.informe_id;
+  return jsonb_build_object('mod', c.mod, 'vence', c.vence, 'obs', obs, 'firma', abierta, 'huella', c.huella)
+    || case when p_accion = 'abrir' or (p_accion = 'traer' and p_mod is distinct from c.mod) then jsonb_build_object('datos', c.datos, 'empresa', c.empresa, 'carpeta', c.user_id || '/' || c.informe_id) else '{}'::jsonb end;
+end $$;
+revoke all on function public.informe_vista(text, text, text, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.informe_vista(text, text, text, bigint, jsonb) to service_role;

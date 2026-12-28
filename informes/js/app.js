@@ -48,7 +48,7 @@
       return { t: s(m.t), nota: s(m.nota), ancha: !!m.ancha, auto: m.auto === true, mano: m.mano === true, oc: Array.isArray(m.oc) ? m.oc.map(s) : [], fondo: fo ? { src: m.fondo.src, w: +m.fondo.w, h: +m.fondo.h } : null, nodos, enlaces: arr(m.enlaces).filter(e => ids.has(e.a) && ids.has(e.b)).map(e => ({ a: e.a, b: e.b, tipo: Object.hasOwn(MAPA.ENLACES, e.tipo) ? e.tipo : 'Cobre', et: s(e.et), sug: !!e.sug, ...(s(e.au) && { au: s(e.au) }), ...(e.pt === true && { pt: true }) })) };
     });
     r.ocultarClaves = x.ocultarClaves !== false; r.autoMapa = x.autoMapa !== false;
-    ['tecnico', 'cliente', 'visto'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img) }; });
+    ['tecnico', 'cliente', 'visto'].forEach(k => { const f = x.firmas?.[k] || {}; r.firmas[k] = { nombre: s(f.nombre), cargo: s(f.cargo), img: img(f.img), ...(s(f.linea) && { linea: s(f.linea).slice(0, 80) }) }; });
     r.mod = +x.mod || Date.now();
     return r;
   }
@@ -203,13 +203,22 @@
   }
 
   /* ---------- Observaciones de la vista previa ---------- */
+  /* Para pedir la firma, el informe queda en Final y con su apartado de firmas. */
+  async function finalizar(q) {
+    const r = R?.id === q.id ? R : await traer(q.id); if (!r) throw Object.assign(new Error('sin informe'), { claro: 'No se pudo abrir el informe. Revisa tu conexión.' });
+    if (r.estado !== 'Final' || !r.sec.includes('firmas')) {
+      r.estado = 'Final'; if (!r.sec.includes('firmas')) r.sec.push('firmas');
+      if (r === R) { cambio(); if (!await asegurar()) throw new Error('sin guardar'); if (modo === 'ver') pintarVista(); } else { r.mod = Date.now(); await ALMACEN.guardar(r); listado = await ALMACEN.indice(); items(); }
+    }
+    q.estado = 'Final';
+  }
   function pintarObs() {
     if (modo === 'lista') return items();
     if (!R) return;
     document.querySelectorAll('[data-obs]').forEach(e => { const h = e.dataset.obs === 'todo' ? COMPARTIR.resumen(R) : COMPARTIR.deSec(R.id, e.dataset.obs); if (e.anterior !== h) e.innerHTML = e.anterior = h; });
     document.querySelectorAll('[data-chapa]').forEach(e => { e.innerHTML = COMPARTIR.chapa(R.id, e.dataset.chapa); });
   }
-  COMPARTIR.normal = normalizar; COMPARTIR.alCambiar(pintarObs);
+  COMPARTIR.normal = normalizar; COMPARTIR.alCambiar(pintarObs, finalizar);
   setInterval(() => { if (!document.hidden && NUBE.uid() && NUBE.hayEnlaces()) NUBE.mirarObs().catch(e => console.warn(e)); }, 60000);
 
   /* ---------- Editor en cuatro pasos ---------- */
@@ -286,7 +295,7 @@
     const p = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * cv.width / b.width, (e.clientY - b.top) * cv.height / b.height]; };
     cv.onpointerdown = e => { on = true; trazo = false; cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...p(e)); };
     cv.onpointermove = e => { if (on) { g.lineTo(...p(e)); g.stroke(); trazo = true; } };
-    cv.onpointerup = cv.onpointercancel = () => { if (on && trazo) { f.img = cv.toDataURL('image/png'); cambio(); } on = false; };
+    cv.onpointerup = cv.onpointercancel = () => { if (on && trazo) { f.img = cv.toDataURL('image/png'); delete f.linea; cambio(); } on = false; };
   }
   async function reducir(file) {
     const u = URL.createObjectURL(file);
@@ -651,8 +660,19 @@
       const r = R || listado.find(x => x.id === id); if (!r) return;
       if (R) { autoMapa(); if (!await asegurar()) return; await ALMACEN.leer(R.id) || await ALMACEN.guardar(R); } else if (!await traer(id)) return;
       if (!NUBE.uid()) return aviso('Conéctate a internet para compartir la vista previa.', true);
-      COMPARTIR.abrir({ id: r.id, numero: r.numero });
+      COMPARTIR.abrir({ id: r.id, numero: r.numero, estado: r.estado });
     },
+    async usarFirma(id) {
+      const o = NUBE.observaciones(R.id).find(x => x.id === id), f = R.firmas.cliente; if (!o) return;
+      if (f.img && !confirm('Ya hay una firma de quien recibe. ¿Reemplazarla?')) return;
+      if (COMPARTIR.cambioDesde(o, R) && !confirm('El informe cambió después de esta firma. Lo recomendable es pedir que lo firme de nuevo. ¿Ponerla de todas formas?')) return;
+      const r = R; let g; try { g = await NUBE.firmaImg(id); } catch (e) { console.warn(e); return aviso('No se pudo traer la firma. Revisa tu conexión.', true); }
+      if (R !== r) return; const d = new Date(o.creado);
+      Object.assign(f, { nombre: o.autor, cargo: o.cargo, img: g, linea: COMPARTIR.lineaDe(o) }); if (!R.sec.includes('firmas')) R.sec.push('firmas');
+      if (!R.fechaEntrega) R.fechaEntrega = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+      cambio(); pintarVista(); aviso('Firma puesta en el informe');
+    },
+    async quitarFirma(id) { if (!confirm('Se descartará esta firma recibida. Si ya la pusiste en el informe, ahí se queda. ¿Continuar?')) return; try { await NUBE.quitarFirma(id); pintarObs(); } catch (e) { console.warn(e); aviso('No se pudo descartar. Revisa tu conexión.', true); } },
     async obsLista(id) { const o = NUBE.observaciones(R.id).find(x => x.id === id); if (!o) return; try { await NUBE.atender(id, !o.resuelta); pintarObs(); aviso(o.resuelta ? 'Observación atendida' : 'Observación reabierta'); } catch (e) { console.warn(e); aviso('No se pudo guardar. Revisa tu conexión.', true); } },
     borrador() { R.estado = 'Borrador'; cambio(); pintarVista(); },
     async pdf() { await Promise.all([...document.querySelectorAll('.informe img')].map(i => i.decode().catch(() => 0))); document.title = archivo(R); window.print(); },
@@ -684,7 +704,7 @@
     masO(k) { R[k].push(k === 'configs' ? { t: '', nota: '', texto: '' } : { sev: 'Medio', t: '', d: '', rec: '' }); cambio(); pintarSec(); },
     quitarO(v) { const [k, i] = v.split('.'), o = R[k][i]; if ((o.t || o.texto || o.d) && !confirm('¿Quitar este elemento?')) return; R[k].splice(+i, 1); cambio(); pintarSec(); },
     ...ACC_MAPA(),
-    borraFirma(k) { R.firmas[k].img = ''; cambio(); pintarSec(); }
+    borraFirma(k) { R.firmas[k].img = ''; delete R.firmas[k].linea; cambio(); pintarSec(); }
   };
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
