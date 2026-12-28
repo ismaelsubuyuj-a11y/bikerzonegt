@@ -30,6 +30,12 @@ Los datos de la empresa y los respaldos están en **Mi cuenta**.
 
 El texto completo de las configuraciones, contraseñas incluidas, se guarda en la nube y en las copias `.json`; solo se oculta en el PDF. Evita pegar claves reales y no subas las copias a este repositorio.
 
+## Compartir vista previa
+- En **Entregar** o en el menú de cada informe, **Compartir vista previa** crea un enlace de solo lectura (`vista.html#código`) que vence en 7, 15 o 30 días, con PIN opcional.
+- Al enlace se publica una copia aparte, sin firmas ni las contraseñas que se reconocen, y se actualiza después de cada guardado en la nube. El original nunca se expone.
+- Las observaciones y el visto bueno llegan dentro del informe. El visto bueno no sustituye la firma de recibido.
+- El visitante no toca las tablas: entra por la función `vista-informe`, que valida código, vencimiento y PIN (5 intentos, 15 minutos de bloqueo).
+
 ## Preparar Supabase (una sola vez)
 Ya se aplicó en `calculadora-login`. Estos pasos solo hacen falta si se cambia de proyecto.
 El plan gratuito pausa los proyectos sin uso; si la aplicación deja de sincronizar, revisa en el panel de Supabase si hay que reactivarlo.
@@ -49,6 +55,7 @@ Al publicar cambios en `js/` o `css/`, aumenta el número `?v=` en `index.html` 
 - `privacidad.html`: aviso de privacidad y cookies. Si cambia algo importante, actualiza su fecha y `VIGENTE` en `js/app.js` para que el aviso vuelva a mostrarse.
 - `fonts/`: tipografía Inter (licencia OFL).
 - `js/nube.js`: cuenta y sincronización. `config.js`: URL y clave publicable. `supabase.sql`: tablas y permisos.
+- `js/compartir.js`: copia depurada, ventana para compartir y observaciones. `vista.html`, `js/vista.js`, `css/vista.css`: página del visitante. `vista-informe.ts`: función de Supabase (desplegar sin verificación de JWT).
 - `css/informe.css`: diseño del PDF. `css/app.css`: diseño de la aplicación.
 
 La numeración de páginas del PDF requiere Chrome o Edge 131 o posterior.

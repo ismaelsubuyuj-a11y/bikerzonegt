@@ -164,8 +164,30 @@ window.NUBE = (function () {
       const l = rem.filter(f => { const m = loc.get(f.id); return m ? !m.sucio && m.base < f.rev : !f.eliminado && !quitados.has(f.id); }).sort((a, b) => (+b.mod || 0) - (+a.mod || 0));
       await enLotes(l, 3, f => intentar(() => bajar(A, f.id)));
     });
-    await aj;
+    await aj; await intentar(() => compartidos(A));
     return fallo;
+  }
+  /* ---- Vista previa por enlace ---- */
+  let comp = new Map(), obs = [];
+  const fallaClara = t => Object.assign(new Error(t), { claro: t });
+  const huella = async (t, p) => p ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t + ':' + p)))].map(x => x.toString(16).padStart(2, '0')).join('') : null;
+  const enDias = n => new Date(Date.now() + n * 864e5).toISOString();
+  /* Solo se publica una copia ya subida a la cuenta y sin cambios pendientes. */
+  async function copiaPublica(A, id) {
+    const r = await A.leer(id), m = (await A.metas()).find(x => x.id === id); if (!r || !m || m.sucio || m.borrado || m.base === null) return null;
+    const { datos } = await separar(COMPARTIR.normal(r), m.subidas), { perfil, ...empresa } = ALMACEN.empresa(); return { datos: COMPARTIR.depurar(datos), empresa, mod: r.mod };
+  }
+  async function leerObs() {
+    const [s, o] = await Promise.all([datosDe(sb.from('informes_compartidos').select('informe_id,token,vence,mod,aperturas,ultima,pin_hash')), datosDe(sb.from('informes_observaciones').select('id,informe_id,tipo,seccion,autor,texto,mod,resuelta,creado').order('creado', { ascending: false }).limit(1000))]);
+    sigueVivo(); comp = new Map(s.map(({ pin_hash, ...x }) => [x.informe_id, { ...x, pin: !!pin_hash }])); obs = o; aviso('obs');
+  }
+  async function compartidos(A) {
+    await leerObs(); const activos = [...comp.values()].filter(c => new Date(c.vence) > new Date()); if (!activos.length) return;
+    const breves = new Map((await A.indice()).map(r => [r.id, r]));
+    for (const c of activos) {
+      const r = breves.get(c.informe_id); if (!r || r.nube || !(r.mod > c.mod)) continue; const x = await copiaPublica(A, c.informe_id); if (!x) continue;
+      await datosDe(sb.from('informes_compartidos').update(x).eq('informe_id', c.informe_id).lt('mod', x.mod).select('informe_id')); c.mod = x.mod;
+    }
   }
   function mensaje(e) {
     if (!navigator.onLine || /fetch|network/i.test(e.message || '')) return 'Sin conexión. Guardado en este equipo';
@@ -228,9 +250,25 @@ window.NUBE = (function () {
       clearTimeout(tiempo); otra = false; corte = true;
       await Promise.race([Promise.all([c, sb.auth.signOut({ scope: 'local' }).catch(e => console.warn(e))]), espera(2500)]);
       Object.keys(localStorage).filter(k => k.startsWith('sb-' + new URL(C.url).hostname.split('.')[0] + '-auth-token')).forEach(k => localStorage.removeItem(k));
-      sesion = null; leido = null; viejos.clear(); estado = { t: '', mal: false };
+      sesion = null; leido = null; viejos.clear(); comp = new Map(); obs = []; estado = { t: '', mal: false };
       Promise.resolve(c).finally(() => { corte = false; });
     },
+    compartido: id => comp.get(id) || null,
+    observaciones: id => obs.filter(o => o.informe_id === id),
+    hayEnlaces: () => comp.size > 0,
+    mirarObs: async () => { if (listo()) await leerObs(); },
+    async compartir(id, dias, pin) {
+      if (!listo()) throw fallaClara('Conéctate a internet para crear el enlace.');
+      await sincronizar(); const x = await copiaPublica(ALMACEN.de(uid()), id); if (!x) throw fallaClara('El informe todavía no termina de guardarse en la nube. Intenta de nuevo en un momento.');
+      const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_');
+      await datosDe(sb.from('informes_compartidos').insert({ informe_id: id, token, pin_hash: await huella(token, pin), vence: enDias(dias), ...x }).select('informe_id')); await leerObs();
+    },
+    async cambiarEnlace(id, { dias, pin }) {
+      const c = comp.get(id), f = {}; if (dias) f.vence = enDias(dias); if (pin) f.pin_hash = await huella(c.token, pin);
+      await datosDe(sb.from('informes_compartidos').update(f).eq('informe_id', id).select('informe_id').single()); await leerObs(); if (dias) pronto();
+    },
+    async dejarDeCompartir(id) { await datosDe(sb.from('informes_compartidos').delete().eq('informe_id', id).select('informe_id')); await leerObs(); },
+    async atender(oid, v) { await datosDe(sb.from('informes_observaciones').update({ resuelta: v }).eq('id', oid).select('id').single()); const o = obs.find(x => x.id === oid); if (o) o.resuelta = v; },
     empresaCambio(que = 'empresa') { if (uid()) anotar(que); pronto(); },
     foto: () => { const l = fotoLocal(); return l.n && l.n === ALMACEN.perfil().foto ? l.src : ''; },
     async ponerFoto(src) {
