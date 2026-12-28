@@ -83,3 +83,92 @@ create policy "informes fotos: borrar" on storage.objects for delete to authenti
 select relname as tabla, relrowsecurity as rls_enabled
 from pg_class
 where relnamespace = 'public'::regnamespace and relname in ('informes', 'informes_ajustes');
+
+
+/* ==================== Vista previa por enlace ==================== */
+/* Vista previa por enlace. El visitante nunca toca estas tablas: entra por la función «vista-informe». */
+create table public.informes_compartidos (
+  user_id uuid not null default auth.uid(),
+  informe_id text not null,
+  token text not null unique check (token ~ '^[A-Za-z0-9_-]{32}$'),
+  pin_hash text check (pin_hash ~ '^[0-9a-f]{64}$'),
+  vence timestamptz not null,
+  datos jsonb not null check (octet_length(datos::text) < 5000000),
+  empresa jsonb not null default '{}'::jsonb check (octet_length(empresa::text) < 20000),
+  mod bigint not null default 0,
+  aperturas int not null default 0,
+  ultima timestamptz,
+  intentos int not null default 0,
+  bloqueado timestamptz,
+  creado timestamptz not null default now(),
+  primary key (user_id, informe_id),
+  foreign key (user_id, informe_id) references public.informes (user_id, id) on delete cascade
+);
+create table public.informes_observaciones (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  informe_id text not null,
+  tipo text not null check (tipo in ('observacion', 'visto')),
+  seccion text not null default 'general' check (seccion ~ '^[a-z]{1,30}$'),
+  autor text not null check (char_length(autor) between 2 and 120),
+  texto text not null default '' check (char_length(texto) <= 1500),
+  mod bigint not null default 0,
+  resuelta boolean not null default false,
+  creado timestamptz not null default now(),
+  check (tipo = 'visto' or texto <> ''),
+  foreign key (user_id, informe_id) references public.informes (user_id, id) on delete cascade
+);
+create index on public.informes_observaciones (user_id, informe_id, creado);
+
+alter table public.informes_compartidos enable row level security;
+alter table public.informes_observaciones enable row level security;
+revoke all on public.informes_compartidos, public.informes_observaciones from anon, authenticated;
+grant select, delete on public.informes_compartidos, public.informes_observaciones to authenticated;
+grant insert (informe_id, token, pin_hash, vence, datos, empresa, mod) on public.informes_compartidos to authenticated;
+grant update (pin_hash, vence, datos, empresa, mod) on public.informes_compartidos to authenticated;
+grant update (resuelta) on public.informes_observaciones to authenticated;
+create policy "compartidos: solo dueño" on public.informes_compartidos for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "observaciones: solo dueño" on public.informes_observaciones for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+/* Al eliminar un informe se borran también su enlace y sus observaciones */
+create function public.informes_sin_enlace() returns trigger language plpgsql set search_path = '' as $$
+begin
+  delete from public.informes_compartidos where user_id = new.user_id and informe_id = new.id;
+  delete from public.informes_observaciones where user_id = new.user_id and informe_id = new.id;
+  return null;
+end $$;
+create trigger informes_sin_enlace after update of eliminado on public.informes for each row when (new.eliminado) execute function public.informes_sin_enlace();
+revoke all on function public.informes_sin_enlace() from public, anon, authenticated;
+
+/* Entrada del visitante: valida enlace, vencimiento y PIN bajo un mismo bloqueo, para que no se puedan probar varios PIN a la vez */
+create function public.informe_vista(p_token text, p_pin text, p_accion text, p_mod bigint, p_obs jsonb) returns jsonb language plpgsql set search_path = '' as $$
+declare c public.informes_compartidos; n int; obs jsonb;
+begin
+  select * into c from public.informes_compartidos where token = p_token for update;
+  if not found or c.vence < now() then return '{"e":"no"}'; end if;
+  if c.pin_hash is not null then
+    if c.bloqueado > now() then return '{"e":"bloqueado"}'; end if;
+    if coalesce(p_pin, '') = '' then return '{"e":"pin"}'; end if;
+    if encode(sha256(convert_to(c.token || ':' || p_pin, 'UTF8')), 'hex') <> c.pin_hash then
+      update public.informes_compartidos set intentos = case when c.intentos >= 4 then 0 else c.intentos + 1 end, bloqueado = case when c.intentos >= 4 then now() + interval '15 minutes' end where token = p_token;
+      return case when c.intentos >= 4 then '{"e":"bloqueado"}'::jsonb else '{"e":"mal"}'::jsonb end;
+    end if;
+    if c.intentos > 0 then update public.informes_compartidos set intentos = 0, bloqueado = null where token = p_token; end if;
+  end if;
+  if p_accion = 'comentar' then
+    select count(*) into n from public.informes_observaciones where user_id = c.user_id and informe_id = c.informe_id;
+    if n >= 300 then return '{"e":"lleno"}'; end if;
+    select count(*) into n from public.informes_observaciones where user_id = c.user_id and informe_id = c.informe_id and creado > now() - interval '1 minute';
+    if n >= 8 then return '{"e":"espera"}'; end if;
+    insert into public.informes_observaciones (user_id, informe_id, tipo, seccion, autor, texto, mod)
+      values (c.user_id, c.informe_id, p_obs->>'tipo', coalesce(p_obs->>'seccion', 'general'), trim(p_obs->>'autor'), trim(coalesce(p_obs->>'texto', '')), coalesce((p_obs->>'mod')::bigint, 0));
+  elsif p_accion = 'abrir' then
+    update public.informes_compartidos set aperturas = aperturas + 1, ultima = now() where token = p_token;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'tipo', o.tipo, 'seccion', o.seccion, 'autor', o.autor, 'texto', o.texto, 'mod', o.mod, 'resuelta', o.resuelta, 'creado', o.creado) order by o.creado), '[]') into obs
+    from public.informes_observaciones o where o.user_id = c.user_id and o.informe_id = c.informe_id;
+  return jsonb_build_object('mod', c.mod, 'vence', c.vence, 'obs', obs)
+    || case when p_accion = 'abrir' or (p_accion = 'traer' and p_mod is distinct from c.mod) then jsonb_build_object('datos', c.datos, 'empresa', c.empresa, 'carpeta', c.user_id || '/' || c.informe_id) else '{}'::jsonb end;
+end $$;
+revoke all on function public.informe_vista(text, text, text, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.informe_vista(text, text, text, bigint, jsonb) to service_role;

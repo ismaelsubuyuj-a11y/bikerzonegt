@@ -118,7 +118,7 @@
     const c = $('#items'); if (!c) return;
     const q = ($('#buscar')?.value || '').toLowerCase(), final = r => r.estado === 'Final', nF = listado.filter(final).length;
     const l = listado.filter(r => (!filtro || final(r) === (filtro === 'Final')) && [r.numero, r.titulo, r.proyecto, r.cliente.empresa].join(' ').toLowerCase().includes(q));
-    const h = l.length ? l.map(r => `<div class="item" ${r.id === abriendo ? 'aria-busy="true"' : ''}><button class="abrir" data-a="abrir" data-v="${esc(r.id)}"><b>${esc(r.cliente.empresa || 'Sin cliente')}</b><span class="i-p">${esc(r.proyecto || r.titulo)}</span><span class="i-n">${esc(r.numero)}</span><span class="i-f">${esc(corta(r.fecha))}</span></button><span class="est ${final(r) ? 'fin' : ''}">${final(r) ? 'Final' : 'Borrador'}</span><details class="menu"><summary aria-label="Más acciones para ${esc(r.numero)}">${PUNTOS}</summary><div><button data-a="duplicar" data-v="${esc(r.id)}">Usar como base</button><button data-a="copia" data-v="${esc(r.id)}">Descargar respaldo</button><button class="rojo" data-a="borrar" data-v="${esc(r.id)}">Eliminar</button></div></details></div>`).join('')
+    const h = l.length ? l.map(r => `<div class="item" ${r.id === abriendo ? 'aria-busy="true"' : ''}><button class="abrir" data-a="abrir" data-v="${esc(r.id)}"><b>${esc(r.cliente.empresa || 'Sin cliente')} ${COMPARTIR.chapa(r.id)}</b><span class="i-p">${esc(r.proyecto || r.titulo)}</span><span class="i-n">${esc(r.numero)}</span><span class="i-f">${esc(corta(r.fecha))}</span></button><span class="est ${final(r) ? 'fin' : ''}">${final(r) ? 'Final' : 'Borrador'}</span><details class="menu"><summary aria-label="Más acciones para ${esc(r.numero)}">${PUNTOS}</summary><div><button data-a="compartir" data-v="${esc(r.id)}">Compartir vista previa</button><button data-a="duplicar" data-v="${esc(r.id)}">Usar como base</button><button data-a="copia" data-v="${esc(r.id)}">Descargar respaldo</button><button class="rojo" data-a="borrar" data-v="${esc(r.id)}">Eliminar</button></div></details></div>`).join('')
       : listado.length ? '<p class="vacio">Ningún informe coincide con la búsqueda.</p>'
       : !NUBE.leida() && !NUBE.estado().mal ? `<div class="espera" role="status"><span class="oculto">Cargando tus informes…</span>${'<div><i></i><i></i></div>'.repeat(4)}</div>`
       : '<p class="vacio">Aquí aparecerán tus informes. Elige un tipo arriba para empezar.</p>';
@@ -195,11 +195,22 @@
     if (que === 'estado') { const e = $('#estado-nube'); if (e) { e.textContent = NUBE.estado().t; if (!listado.length) items(); } if (R && !reloj) estadoG(textoGuardado()); }
     if (que === 'conflicto' && R && R.id === d.id) { R.id = d.nuevo; R.numero += ' (copia)'; const i = $('[data-k="numero"]'); if (i) i.value = R.numero; cambio(); }
     if (que === 'conflicto') aviso('Un informe también se modificó en otro dispositivo. Se conservaron las dos versiones.', true);
+    if (que === 'obs') pintarObs();
     if (que === 'perfil') refrescarCuenta();
     if (que === 'datos' && modo === 'lista') pintarLista();
     if (que === 'clave') { await asegurar(); R = null; pintarCuenta('clave'); }
     if (que === 'sesion') { if (R) estadoG(textoGuardado()); else if (modo !== 'cuenta' || NUBE.uid()) { await pintarLista(); NUBE.sincronizar(); } }
   }
+
+  /* ---------- Observaciones de la vista previa ---------- */
+  function pintarObs() {
+    if (modo === 'lista') return items();
+    if (!R) return;
+    document.querySelectorAll('[data-obs]').forEach(e => { const h = e.dataset.obs === 'todo' ? COMPARTIR.resumen(R) : COMPARTIR.deSec(R.id, e.dataset.obs); if (e.anterior !== h) e.innerHTML = e.anterior = h; });
+    document.querySelectorAll('[data-chapa]').forEach(e => { e.innerHTML = COMPARTIR.chapa(R.id, e.dataset.chapa); });
+  }
+  COMPARTIR.normal = normalizar; COMPARTIR.alCambiar(pintarObs);
+  setInterval(() => { if (!document.hidden && NUBE.uid() && NUBE.hayEnlaces()) NUBE.mirarObs().catch(e => console.warn(e)); }, 60000);
 
   /* ---------- Editor en cuatro pasos ---------- */
   const PASOS = ['Datos', 'Trabajo', 'Cierre', 'Entregar'];
@@ -220,10 +231,10 @@
   function pintarEditor() {
     pant++; modo = 'editar'; barraEditor();
     const pie = `<div class="pasos">${paso > 1 ? `<button class="btn" data-a="paso" data-v="${paso - 1}">Atrás</button>` : '<span></span>'}<button class="btn pri" data-a="paso" data-v="${paso + 1}">Siguiente: ${PASOS[paso]}</button></div>`;
-    if (paso === 1) { vista.innerHTML = `<div class="cont medio">${cual()}<h1>Datos del trabajo</h1>${PANEL.general()}${pie}</div>`; return; }
+    if (paso === 1) { vista.innerHTML = `<div class="cont medio">${cual()}<h1>Datos del trabajo</h1><div data-obs="general">${COMPARTIR.deSec(R.id, 'general')}</div>${PANEL.general()}${pie}</div>`; return; }
     const l = lasDe(paso), si = l.filter(s => R.sec.includes(s.id)), no = l.filter(s => !R.sec.includes(s.id));
     vista.innerHTML = `<div class="cont medio">${cual()}<h1>${paso === 2 ? 'Trabajo realizado' : 'Fotos, conclusiones y firmas'}</h1><p class="nota">Abre cada apartado y llena lo que necesites. Lo que quede vacío no sale en el informe.</p>
-      <div class="bloques">${si.map(s => `<section class="bloque ${s.id === sec ? 'on' : ''}" id="b-${s.id}"><h2><button data-a="abrirSec" data-v="${s.id}" aria-expanded="${s.id === sec}">${s.corto || s.t}<span data-cuenta="${s.id}" class="${lleno(cuenta(s))}">${cuenta(s)}</span></button></h2>${s.id === sec ? '<div id="panel"></div>' : ''}</section>`).join('')}</div>
+      <div class="bloques">${si.map(s => `<section class="bloque ${s.id === sec ? 'on' : ''}" id="b-${s.id}"><h2><button data-a="abrirSec" data-v="${s.id}" aria-expanded="${s.id === sec}">${s.corto || s.t}<span class="e-obs" data-chapa="${s.id}">${COMPARTIR.chapa(R.id, s.id)}</span><span data-cuenta="${s.id}" class="${lleno(cuenta(s))}">${cuenta(s)}</span></button></h2>${s.id === sec ? '<div id="panel"></div>' : ''}</section>`).join('')}</div>
       ${no.length ? `<label class="mas-sec">¿Necesitas algo más?<select id="agregar"><option value="">Agregar otro apartado…</option>${[...new Set(no.map(s => s.g))].map(g => `<optgroup label="${g}">${no.filter(s => s.g === g).map(s => `<option value="${s.id}">${s.corto || s.t}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}${pie}</div>`;
     if (si.some(s => s.id === sec)) pintarSec();
   }
@@ -246,7 +257,7 @@
   function pintarSec() {
     const s = def(sec), p = $('#panel'); if (!s || !p) return;
     if (s.tipo === 'mapas' || MAPA.ORIGEN[sec]) autoMapa(s.tipo === 'mapas');
-    p.innerHTML = `${s.ayuda ? `<p class="nota">${s.ayuda}</p>` : ''}${PANEL[s.tipo](s)}<button class="enlace quitar-sec" data-a="quitarSec">Quitar este apartado del informe</button>`;
+    p.innerHTML = `<div data-obs="${s.id}">${COMPARTIR.deSec(R.id, s.id)}</div>${s.ayuda ? `<p class="nota">${s.ayuda}</p>` : ''}${PANEL[s.tipo](s)}<button class="enlace quitar-sec" data-a="quitarSec">Quitar este apartado del informe</button>`;
     contar();
     minis(); conFoto(); pintarVivo();
     if (s.tipo === 'mapas') pintarMapa();
@@ -257,7 +268,7 @@
   function pintarVista() {
     pant++; modo = 'ver'; barraEditor();
     const em = ALMACEN.empresa(), p = INFORME.revisar(R), fin = R.estado === 'Final';
-    vista.innerHTML = `<div class="revision ${p.length ? '' : 'ok'}"><h1>${p.length ? 'Revisa esto antes de entregar' : 'Todo listo para entregar'}</h1>${p.length ? '<ul>' + p.map(x => `<li><button data-a="sec" data-v="${x[0]}">${esc(x[1])}</button></li>`).join('') + '</ul>' : ''}<div class="acc">${fin ? '<button class="btn pri" data-a="pdf">Descargar PDF</button><button class="btn" data-a="borrador">Volver a borrador</button>' : '<button class="btn pri" data-a="entregar">Descargar PDF final</button><button class="btn" data-a="pdf">Descargar borrador</button>'}</div><p class="nota">En la ventana que se abre, elige «Guardar como PDF».</p></div><div class="hojas">${INFORME.html(R, em)}</div>`;
+    vista.innerHTML = `<div class="obs-t" data-obs="todo">${COMPARTIR.resumen(R)}</div><div class="revision ${p.length ? '' : 'ok'}"><h1>${p.length ? 'Revisa esto antes de entregar' : 'Todo listo para entregar'}</h1>${p.length ? '<ul>' + p.map(x => `<li><button data-a="sec" data-v="${x[0]}">${esc(x[1])}</button></li>`).join('') + '</ul>' : ''}<div class="acc">${fin ? '<button class="btn pri" data-a="pdf">Descargar PDF</button><button class="btn" data-a="borrador">Volver a borrador</button>' : '<button class="btn pri" data-a="entregar">Descargar PDF final</button><button class="btn" data-a="pdf">Descargar borrador</button>'}<button class="btn" data-a="compartir">Compartir vista previa</button></div><p class="nota">En la ventana que se abre, elige «Guardar como PDF».</p></div><div class="hojas">${INFORME.html(R, em)}</div>`;
     let st = $('#pagina'); if (!st) { st = document.createElement('style'); st.id = 'pagina'; document.head.append(st); }
     st.textContent = INFORME.cssPagina(R, em);
     escalar();
@@ -636,6 +647,13 @@
     masCols() { mas = true; pintarSec(); },
     async ver() { autoMapa(); await asegurar(); pintarVista(); scrollTo(0, 0); },
     async entregar() { R.estado = 'Final'; cambio(); pintarVista(); await A.pdf(); },
+    async compartir(id) {
+      const r = R || listado.find(x => x.id === id); if (!r) return;
+      if (R) { autoMapa(); if (!await asegurar()) return; await ALMACEN.leer(R.id) || await ALMACEN.guardar(R); } else if (!await traer(id)) return;
+      if (!NUBE.uid()) return aviso('Conéctate a internet para compartir la vista previa.', true);
+      COMPARTIR.abrir({ id: r.id, numero: r.numero });
+    },
+    async obsLista(id) { const o = NUBE.observaciones(R.id).find(x => x.id === id); if (!o) return; try { await NUBE.atender(id, !o.resuelta); pintarObs(); aviso(o.resuelta ? 'Observación atendida' : 'Observación reabierta'); } catch (e) { console.warn(e); aviso('No se pudo guardar. Revisa tu conexión.', true); } },
     borrador() { R.estado = 'Borrador'; cambio(); pintarVista(); },
     async pdf() { await Promise.all([...document.querySelectorAll('.informe img')].map(i => i.decode().catch(() => 0))); document.title = archivo(R); window.print(); },
     redactar() { if (!R.resumen.trim() || confirm('¿Reemplazar el resumen actual?')) { R.resumen = INFORME.redactar(R); cambio(); pintarSec(); } },
@@ -746,7 +764,7 @@
   });
   navigator.storage?.persist?.();
   /* Aviso de privacidad: informativo, porque solo se guarda lo necesario para funcionar. */
-  const AVISO = 'inf-privacidad', VIGENTE = '2026-12-27';
+  const AVISO = 'inf-privacidad', VIGENTE = '2026-12-28';
   let visto = null; try { visto = localStorage.getItem(AVISO); } catch (e) {}
   if (visto !== VIGENTE) {
     const c = document.createElement('section'); c.id = 'privacidad'; c.setAttribute('aria-label', 'Aviso de privacidad y cookies');
