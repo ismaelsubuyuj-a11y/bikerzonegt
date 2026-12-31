@@ -39,7 +39,7 @@ window.INFORME = (function () {
     filas(r, 'patch').forEach(x => { const p = num(x.pto), n = x.panel.trim(); if (!Number.isInteger(p) || p < 1 || p > 96) return; const k = n.toLowerCase(); if (!P.has(k)) P.set(k, [n, new Map()]); P.get(k)[1].set(p, x); });
     return [...P.values()].map(([n, m]) => {
       const max = Math.max(...m.keys()), t = max <= 12 ? 12 : Math.ceil(max / 24) * 24, ok = [...m.values()].filter(x => x.estado === 'Etiquetado').length;
-      return `<div class="pp"><p><b>${esc(n || 'Patch panel')}</b><span>${ok} de ${m.size} ${m.size === 1 ? 'puerto etiquetado' : 'puertos etiquetados'}</span></p><div role="img" aria-label="Dibujo del panel ${esc(n)}">${Array.from({ length: t }, (_, i) => { const x = m.get(i + 1); return `<i class="${x ? x.estado === 'Etiquetado' ? 'ok' : 'pen' : ''}"><small>${i + 1}</small>${esc(x ? x.id.trim() : '') || '&nbsp;'}</i>`; }).join('')}</div></div>`;
+      return `<div class="pp"><p><b>${esc(n || 'Patch panel')}</b><span>${ok} de ${m.size} ${m.size === 1 ? 'puerto etiquetado' : 'puertos etiquetados'}</span></p><div role="img" aria-label="Dibujo del panel ${esc(n)}">${Array.from({ length: t }, (_, i) => { const x = m.get(i + 1); return `<i class="${x ? x.estado === 'Etiquetado' ? 'ok' : x.estado === 'Identificado' ? 'pen' : 'sin' : ''}"><small>${i + 1}</small>${esc(x ? x.id.trim() : '') || '&nbsp;'}</i>`; }).join('')}</div></div>`;
     }).join('');
   }
   const total = (r, s) => filas(r, s.id).reduce((a, f) => a + (s.cols.find(c => c.k === s.total[0]).calc(f) || 0), 0);
@@ -63,7 +63,7 @@ window.INFORME = (function () {
     });
     return h + (ul ? '</ul>' : '');
   };
-  const CLASE = { Pasa: 'ok', Completada: 'ok', Completado: 'ok', Etiquetado: 'ok', Cumple: 'ok', Falla: 'mal', 'No cumple': 'mal', 'Crítico': 'mal', Alto: 'alto', Medio: 'med', 'En proceso': 'med', Pendiente: 'pen', Bajo: 'pen' };
+  const CLASE = { Pasa: 'ok', Completada: 'ok', Completado: 'ok', Etiquetado: 'ok', Identificado: 'med', Cumple: 'ok', Falla: 'mal', 'No cumple': 'mal', 'Crítico': 'mal', Alto: 'alto', Medio: 'med', 'En proceso': 'med', Pendiente: 'pen', Bajo: 'pen' };
   const chip = v => `<span class="chip ${CLASE[v] || 'pen'}">${esc(v)}</span>`;
 
   function contar(r, id) {
@@ -88,7 +88,7 @@ window.INFORME = (function () {
 
   const CUERPO = {
     texto: (r, s) => texto(s.id === 'resumen' && !r.resumen.trim() ? redactar(r) : r[s.id]) + (s.id === 'resumen' ? tablaCifras(r) : ''),
-    mapas: (r, s, em, tit) => mapasUtiles(r).map((m, i) => `<div class="mapa${m.ancha ? ' ancha' : ''}">${i ? '' : tit}<h3>${esc(m.t || 'Mapa ' + (i + 1))}</h3>${m.nota.trim() ? `<p>${esc(m.nota)}</p>` : ''}${MAPA.svg(m)}${MAPA.leyenda(m)}</div>`).join(''),
+    mapas: (r, s, em, tit) => mapasUtiles(r).map((m, i) => `<div class="mapa${m.ancha ? ' ancha' : ''}">${i ? '' : tit}<h3>${esc(m.t || (m.auto ? 'Mapa general de la red' : 'Mapa ' + (i + 1)))}</h3>${m.nota.trim() ? `<p>${esc(m.nota)}</p>` : ''}${MAPA.svg(m)}${MAPA.leyenda(m)}</div>`).join(''),
     normas: r => '<ul>' + r.normas.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>',
     tabla(r, s) {
       const f = filas(r, s.id);
@@ -178,13 +178,13 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
     });
     if (on('rack')) { const f = filas(r, 'rack'), p = f.filter(x => x.estado !== 'Completado').length, k = f.filter(x => !r.fotos.some(q => q.ref === 'rack.' + x._k && q.fase === 'Después')).length; if (p) a.push(['rack', `Ordenamiento: ${p} área(s) sin completar.`]); if (k) a.push(['rack', `Ordenamiento: ${k} área(s) sin foto de después.`]); }
     if (on('patch')) {
-      const f = filas(r, 'patch'), p = f.filter(x => x.estado !== 'Etiquetado').length, rep = g => { const v = {}; f.forEach(x => { const k = g(x); if (k) (v[k.toUpperCase()] = v[k.toUpperCase()] || [k, 0])[1]++; }); return Object.values(v).filter(x => x[1] > 1).map(x => x[0]); };
+      const f = filas(r, 'patch'), si = f.filter(x => x.estado === 'Por identificar' || !x.ubi.trim()).length, p = f.filter(x => x.estado !== 'Etiquetado').length - f.filter(x => x.estado === 'Por identificar').length, rep = g => { const v = {}; f.forEach(x => { const k = g(x); if (k) (v[k.toUpperCase()] = v[k.toUpperCase()] || [k, 0])[1]++; }); return Object.values(v).filter(x => x[1] > 1).map(x => x[0]); };
       const e = rep(x => x.id.trim()), q = rep(x => x.pto.trim() && [x.panel.trim(), x.pto.trim()].filter(Boolean).join(' puerto '));
-      if (p) a.push(['patch', `Patch panel: ${p} puerto(s) sin etiquetar.`]); if (e.length) a.push(['patch', `Patch panel: etiquetas repetidas (${e.slice(0, 5).join(', ')}).`]); if (q.length) a.push(['patch', `Patch panel: puertos repetidos (${q.slice(0, 5).join(', ')}).`]);
+      if (si) a.push(['patch', `Cables: ${si} sin identificar a dónde van.`]); if (p) a.push(['patch', `Cables: ${p} identificados sin etiquetar.`]); if (e.length) a.push(['patch', `Cables: etiquetas repetidas (${e.slice(0, 5).join(', ')}).`]); if (q.length) a.push(['patch', `Patch panel: puertos repetidos (${q.slice(0, 5).join(', ')}).`]);
     }
     if (on('equipos')) {
-      const v = {}; filas(r, 'equipos').forEach(x => { const c = x.con.trim(), p = x.pto.trim(); if (c && p) { const k = `${c}, puerto ${p}`; (v[k.toLowerCase()] = v[k.toLowerCase()] || [k, []])[1].push(x.n || x.tipo || '?'); } });
-      const d = Object.values(v).filter(x => x[1].length > 1); if (d.length) a.push(['equipos', `Mismo puerto usado por varios equipos: ${d.slice(0, 3).map(x => `${x[0]} (${x[1].join(', ')})`).join('; ')}.`]);
+      const v = {}, eq = filas(r, 'equipos'), suyo = new Set(eq.map(x => x.n.trim().toLowerCase())), ca = on('patch') ? filas(r, 'patch').filter(x => !x.ubi.trim() || !suyo.has(x.ubi.trim().toLowerCase())).map(x => { const [con, ...p] = x.con.split('/'); return { con, pto: p.join('/'), n: x.id.trim() || x.ubi.trim(), tipo: 'cable' }; }) : []; eq.concat(ca).forEach(x => { const c = x.con.trim(), p = x.pto.trim(); if (c && p) { const k = `${c}, puerto ${p}`; (v[k.toLowerCase()] = v[k.toLowerCase()] || [k, []])[1].push(x.n || x.tipo || '?'); } });
+      const d = Object.values(v).filter(x => x[1].length > 1); if (d.length) a.push(['equipos', `Mismo puerto usado más de una vez: ${d.slice(0, 3).map(x => `${x[0]} (${x[1].join(', ')})`).join('; ')}.`]);
     }
     if (on('fotos')) { const n = galeria(r).filter(g => !g.id).flatMap(g => g.l).filter(x => !x.f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
     const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s) && !(s.id === 'fotos' && r.fotos.length));
@@ -196,7 +196,7 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
   function redactar(r) {
     const o = [`Se presenta el informe del trabajo${r.proyecto ? ' «' + r.proyecto + '»' : ''}${r.cliente.empresa ? ' realizado para ' + r.cliente.empresa : ''}${r.sitio ? ' en ' + r.sitio : ''}.`];
     PROBADAS.filter(p => r.sec.includes(p[0])).forEach(([id, t]) => { const c = contar(r, id); if (c.total) o.push(`- ${t}: ${c.total} en total; ${c.Pasa} pasan, ${c.Falla} fallan y ${c.Pendiente} están sin resultado.`); });
-    [['rack', 'Áreas ordenadas', 'Completado', 'completadas'], ['patch', 'Puertos de patch panel', 'Etiquetado', 'etiquetados']].forEach(([id, t, e, p]) => { const f = filas(r, id); if (r.sec.includes(id) && f.length) o.push(`- ${t}: ${f.length} en total; ${f.filter(x => x.estado === e).length} ${p}.`); });
+    [['rack', 'Áreas ordenadas', 'Completado', 'completadas'], ['patch', 'Cables documentados', 'Etiquetado', 'etiquetados']].forEach(([id, t, e, p]) => { const f = filas(r, id); if (r.sec.includes(id) && f.length) o.push(`- ${t}: ${f.length} en total; ${f.filter(x => x.estado === e).length} ${p}.`); });
     [['equipos', 'Equipos documentados'], ['vlans', 'Redes o VLAN documentadas'], ['wifi', 'Redes inalámbricas documentadas']].forEach(([id, t]) => { const n = filas(r, id).length; if (r.sec.includes(id) && n) o.push(`- ${t}: ${n}.`); });
     DATOS.SECCIONES.filter(s => s.total && r.sec.includes(s.id) && filas(r, s.id).length).forEach(s => o.push(`- ${rotulo(r, s)}: ${conTotal(s, total(r, s))}.`));
     const h = r.hallazgos.filter(x => x.t.trim() || x.d.trim());

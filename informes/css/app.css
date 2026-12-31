@@ -138,3 +138,4 @@ footer a{color:#fff}.legal{background:none;color:var(--mut);padding:18px 24px 26
 /* Ordenamiento por áreas */
 .tiras{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tira{background:var(--bg);border-radius:10px;padding:12px 14px}.tira>b{display:block;font-size:13.500px;color:var(--ink2);margin-bottom:8px}.tira>div{display:flex;flex-wrap:wrap;gap:8px}.tira .mini,.tira .tomar{width:92px;height:72px}.tira .tomar{background:#fff}.tira .mini img{border-radius:8px}.area-e .btn.rojo{margin-top:14px}#paneles{margin-top:16px}#paneles .pp{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px}
 @media(max-width:640px){.plant{grid-template-columns:1fr 1fr}.tiras{grid-template-columns:1fr}}
+@media(max-width:820px){.tabla td[data-l="Sale de / puerto"],.tabla td[data-l="Va hacia"]{grid-column:1/-1}}
