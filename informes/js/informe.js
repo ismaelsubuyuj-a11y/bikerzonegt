@@ -20,6 +20,26 @@ window.INFORME = (function () {
     for (let i = 0; i < Math.max(a.length, d.length); i++) p.push(a[i] || null, d[i] || null);
     return p.concat(o);
   }
+  /* ---- Presupuestos ---- */
+  const esPre = r => r.tipo === 'presupuesto';
+  /* Nombre de cada apartado según el documento. */
+  const TIT_PRE = { alcance: 'Descripción del trabajo', fotos: 'Fotografías', firmas: 'Aceptación' };
+  const titulo = (r, s, corto) => esPre(r) && TIT_PRE[s.id] || corto && s.corto || s.t;
+  const palabras = r => esPre(r) ? { doc: 'presupuesto', Doc: 'Presupuesto', firmar: 'Aceptar y firmar', firma: 'Firma de aceptación', firmo: 'aceptó y firmó', de: 'para aceptarlo', ok: 'Acepto este presupuesto y sus condiciones', ya: 'aceptado y firmado' }
+    : { doc: 'informe', Doc: 'Informe', firmar: 'Firmar de recibido', firma: 'Firma de recibido', firmo: 'firmó de recibido', de: 'de recibido', ok: 'Recibo este informe de conformidad', ya: 'firmado de recibido' };
+  /* Descuento: un monto (500) o un porcentaje (10 %). mal: no se entiende o pasa del subtotal. */
+  function sumas(r) {
+    const c = x => Math.round(x * 100 + 1e-6) / 100, S = def('pres'), sub = c(total(r, S)), t = String(r.descuento || '').trim(), p = /^(.+?)\s*%$/.exec(t), v = t ? dinero(p ? p[1] : t.replace(/^q\.?\s*/i, '')) : 0;
+    const mal = v === null || v < 0 || (p ? v > 100 : v > sub), des = mal ? 0 : c(p ? sub * v / 100 : v), neto = c(sub - des), suma = r.impuesto === DATOS.IMPUESTO[1], iva = suma ? c(neto * .12) : 0;
+    return { sub, des, por: p && !mal ? p[1].trim() + ' %' : '', suma, iva, total: c(neto + iva), mal, faltan: sinDato(r, S) };
+  }
+  const filasSuma = r => { const x = sumas(r); return [...(x.des || x.suma ? [['Subtotal', x.sub]] : []), ...(x.des ? [['Descuento' + (x.por ? ` (${x.por})` : ''), -x.des]] : []), ...(x.suma ? [['IVA (12 %)', x.iva]] : []), ['Total' + (x.faltan ? ' parcial' : ''), x.total]]; };
+  const quetzal = v => (v < 0 ? '− ' : '') + 'Q ' + fmt(Math.abs(v)).replace(/^$/, '0.00');
+  const cuadro = r => `<dl class="sumas">${filasSuma(r).map(([t, v], i, l) => `<div${i === l.length - 1 ? ' class="gran"' : ''}><dt>${t}</dt><dd>${quetzal(v)}</dd></div>`).join('')}</dl>`;
+  function detalle(r) {
+    const f = filas(r, 'pres'), S = def('pres'), tot = S.cols.find(c => c.calc).calc, foto = x => x._k && r.fotos.find(q => q.ref === 'pres.' + x._k), hay = f.some(foto), x = sumas(r);
+    return `<table class="pre${hay ? ' conf' : ''}"><thead><tr>${hay ? '<th>Foto</th>' : ''}<th>Descripción</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Total</th></tr></thead><tbody>${f.map(y => { const i = foto(y), p = dinero(y.pre), t = tot(y); return `<tr>${hay ? `<td>${i ? `<img src="${esc(i.src)}" alt="${esc(y.desc)}">` : ''}</td>` : ''}<td class="q-d"><b>${esc(y.desc.trim() || 'Sin nombre')}</b>${y.det.trim() ? texto(y.det) : ''}</td><td class="n" data-l="Cantidad">${esc(y.cant.trim() || '—')}<small>${esc(y.uni)}</small></td><td class="n" data-l="Precio">${p === null ? 'Por definir' : quetzal(p)}</td><td class="n" data-l="Total">${t === null ? 'Por definir' : quetzal(t)}</td></tr>`; }).join('')}</tbody></table>${cuadro(r)}<p class="pie-nota">Montos en quetzales.${r.impuesto === DATOS.IMPUESTO[0] ? ' Los precios incluyen IVA.' : ''}${x.faltan ? ' El total no incluye los renglones por definir.' : ''}</p>`;
+  }
   /* Todas las fotos en el orden en que se imprimen, agrupadas por sección. */
   function galeria(r) {
     const por = new Map(), g = [], ya = new Set(), O = DATOS.FASES;
@@ -28,7 +48,7 @@ window.INFORME = (function () {
     /* Las áreas imprimen sus fotos en su propio apartado, así que se numeran primero. */
     DATOS.SECCIONES.filter(s => DATOS.FOTO[s.id]).sort((a, b) => !!b.areas - !!a.areas).forEach(s => {
       const l = [];
-      (r[s.id] || []).forEach(x => { if (x._k) (q => s.areas ? enPares(q).filter(Boolean) : q.slice().sort((a, b) => O.indexOf(a.fase) - O.indexOf(b.fase)))(por.get(s.id + '.' + x._k) || []).forEach(f => { if (!ya.has(f)) { ya.add(f); l.push({ f, n: ++n, et: etiqueta(s.id, x) }); } }); });
+      (r[s.id] || []).forEach(x => { if (x._k) (q => s.areas ? enPares(q).filter(Boolean) : q.slice().sort((a, b) => O.indexOf(a.fase) - O.indexOf(b.fase)))(por.get(s.id + '.' + x._k) || []).forEach((f, i) => { if (!ya.has(f)) { ya.add(f); const mini = s.mini && !i && r.sec.includes(s.id); l.push({ f, n: mini ? '' : ++n, et: etiqueta(s.id, x), ...(mini && { mini }) }); } }); });
       if (l.length) g.push({ id: s.id, t: s.t, l });
     });
     const l = r.fotos.filter(f => !ya.has(f)).map(f => ({ f, n: ++n, et: '' }));
@@ -36,7 +56,8 @@ window.INFORME = (function () {
     return g;
   }
   const enArea = (r, g) => !!g.id && !!def(g.id).areas && r.sec.includes(g.id);
-  const registro = r => galeria(r).filter(g => !enArea(r, g));
+  /* La primera foto de cada renglón del presupuesto ya sale junto a su precio. */
+  const registro = r => galeria(r).filter(g => !enArea(r, g)).map(g => ({ ...g, l: g.l.filter(x => !x.mini) })).filter(g => g.l.length);
   const figura = ({ f, n, et }) => `<figure><img src="${esc(f.src)}" alt=""><figcaption><b>Foto ${n}${f.fase !== 'General' ? ' · ' + esc(f.fase) : ''}</b> ${esc([et, f.pie.trim()].filter(Boolean).join('. '))}</figcaption></figure>`;
   /* Dibujo de cada patch panel con la etiqueta de sus puertos. */
   function paneles(r) {
@@ -88,6 +109,7 @@ window.INFORME = (function () {
     if (s.tipo === 'configs') return !r.configs.some(c => c.texto.trim());
     if (s.tipo === 'hallazgos') return !r.hallazgos.some(h => h.t.trim() || h.d.trim());
     if (s.tipo === 'fotos') return !registro(r).length;
+    if (s.tipo === 'oferta') return !DATOS.OFERTA.some(([k]) => r[k].trim());
     return s.tipo === 'firmas' ? false : !r[s.id].length;
   }
 
@@ -95,7 +117,9 @@ window.INFORME = (function () {
     texto: (r, s) => texto(s.id === 'resumen' && !r.resumen.trim() ? redactar(r) : r[s.id]) + (s.id === 'resumen' ? tablaCifras(r) : ''),
     mapas: (r, s, em, tit) => mapasUtiles(r).map((m, i) => `<div class="mapa${m.ancha ? ' ancha' : ''}">${i ? '' : tit}<h3>${esc(m.t || (m.auto ? 'Mapa general de la red' : 'Mapa ' + (i + 1)))}</h3>${m.nota.trim() ? `<p>${esc(m.nota)}</p>` : ''}${MAPA.svg(m)}${MAPA.leyenda(m)}</div>`).join(''),
     normas: r => '<ul>' + r.normas.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>',
+    oferta: r => `<dl class="cond">${DATOS.OFERTA.filter(([k]) => r[k].trim()).map(([k, l]) => `<div><dt>${l}</dt><dd>${texto(r[k])}</dd></div>`).join('')}</dl>`,
     tabla(r, s) {
+      if (s.id === 'pres') return detalle(r);
       const f = filas(r, s.id);
       if (s.areas) {
         const G = galeria(r).find(g => g.id === s.id)?.l || [];
@@ -121,12 +145,26 @@ window.INFORME = (function () {
     },
     configs: r => r.configs.filter(c => c.texto.trim()).map(c => `<div class="cfg"><h3>${esc(c.t || 'Configuración')}</h3>${c.nota ? `<p>${esc(c.nota)}</p>` : ''}<pre>${esc(r.ocultarClaves ? ocultar(c.texto) : c.texto)}</pre></div>`).join('') + (r.ocultarClaves && r.configs.some(c => tieneClaves(c.texto)) ? '<p class="pie-nota">Las credenciales se omiten en este documento por seguridad.</p>' : ''),
     hallazgos: r => r.hallazgos.filter(h => h.t.trim() || h.d.trim()).sort((a, b) => DATOS.SEV.indexOf(a.sev) - DATOS.SEV.indexOf(b.sev)).map(h => `<div class="hall"><h3>${chip(h.sev)} ${esc(h.t)}</h3>${texto(h.d)}${h.rec.trim() ? `<div class="rec"><b>Acción recomendada</b>${texto(h.rec)}</div>` : ''}</div>`).join(''),
-    fotos: r => registro(r).map(g => `${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="fotos${r.fotos.length > 12 ? ' tres' : ''}">${g.l.map(figura).join('')}</div>`).join(''),
-    firmas: (r, s, em) => `<p>Las partes dejan constancia de la entrega de este informe${r.fechaEntrega ? ' el ' + fecha(r.fechaEntrega) : ''}.</p>${r.obsEntrega.trim() ? '<h3>Observaciones de la entrega</h3>' + texto(r.obsEntrega) : ''}<div class="firmas">` +
-      [['tecnico', 'Entrega', em.nombre], ['cliente', 'Recibe conforme', r.cliente.empresa], ['visto', 'Visto bueno', r.cliente.empresa]].filter(([k]) => k !== 'visto' || r.firmas.visto.nombre.trim() || r.firmas.visto.img).map(([k, rol, emp]) => { const f = r.firmas[k]; return `<div><div class="trazo">${f.img ? `<img src="${esc(f.img)}" alt="Firma">` : ''}</div><b>${esc(f.nombre || (k === 'tecnico' ? r.tecnico : k === 'cliente' ? r.cliente.contacto : '') || ' ')}</b><span>${esc(f.cargo || (k === 'cliente' ? r.cliente.cargo : ''))}</span><span>${rol} · ${esc(emp)}</span>${f.img && f.linea ? `<span>${esc(f.linea)}</span>` : ''}</div>`; }).join('') + '</div>'
+    fotos: r => registro(r).map(g => `${g.t && !esPre(r) ? `<h3>${esc(g.t)}</h3>` : ''}<div class="fotos${r.fotos.length > 12 ? ' tres' : ''}">${g.l.map(figura).join('')}</div>`).join(''),
+    firmas: (r, s, em) => `<p>${esPre(r) ? `La firma del cliente confirma que acepta este presupuesto y sus condiciones${r.fechaEntrega ? ', el ' + fecha(r.fechaEntrega) : ''}.` : `Las partes dejan constancia de la entrega de este informe${r.fechaEntrega ? ' el ' + fecha(r.fechaEntrega) : ''}.`}</p>${r.obsEntrega.trim() ? `<h3>Observaciones${esPre(r) ? '' : ' de la entrega'}</h3>` + texto(r.obsEntrega) : ''}<div class="firmas">` +
+      [['tecnico', esPre(r) ? 'Presenta' : 'Entrega', em.nombre], ['cliente', esPre(r) ? 'Acepta' : 'Recibe conforme', r.cliente.empresa], ['visto', 'Visto bueno', r.cliente.empresa]].filter(([k]) => k !== 'visto' || r.firmas.visto.nombre.trim() || r.firmas.visto.img).map(([k, rol, emp]) => { const f = r.firmas[k]; return `<div><div class="trazo">${f.img ? `<img src="${esc(f.img)}" alt="Firma">` : ''}</div><b>${esc(f.nombre || (k === 'tecnico' ? r.tecnico : k === 'cliente' ? r.cliente.contacto : '') || ' ')}</b><span>${esc(f.cargo || (k === 'cliente' ? r.cliente.cargo : ''))}</span><span>${rol}${emp ? ' · ' + esc(emp) : ''}</span>${f.img && f.linea ? `<span>${esc(f.linea)}</span>` : ''}</div>`; }).join('') + '</div>'
   };
 
+  function htmlPre(r, em) {
+    const secs = /* Las fotos adicionales van al final, como anexo. */ ['alcance', 'pres'].map(def).concat(DATOS.SECCIONES.filter(s => !['alcance', 'pres', 'oferta', 'firmas', 'fotos'].includes(s.id)), ['oferta', 'firmas', 'fotos'].map(def)).filter(s => !s.fija && r.sec.includes(s.id) && !vacia(r, s));
+    const c = r.cliente, li = l => l.filter(x => x[1] && String(x[1]).trim()).map(([k, v]) => `<span>${k ? `<i>${k}</i> ` : ''}${esc(v)}</span>`).join('');
+    return `<article class="informe presu">
+<section class="ficha">
+  <div class="q-cab"><img src="${window.LOGO || ''}" alt="${esc(em.nombre)}"><div><strong>Presupuesto</strong><b>${esc(r.numero)}</b><span>${esc(fecha(r.fecha))}</span>${r.version && r.version !== '1.0' ? `<span>Versión ${esc(r.version)}</span>` : ''}${r.estado === 'Final' ? '' : '<span class="borr">Borrador</span>'}</div></div>
+  <div class="q-dat"><div><small>Dirigido a</small><b>${esc(c.empresa || c.contacto || '—')}</b>${li([['', c.dep], ['Atención:', c.empresa && [c.contacto, c.cargo].filter(Boolean).join(', ')], ['Teléfono:', c.tel], ['Correo:', c.email], ['NIT:', c.nit], ['Dirección:', c.dir]])}</div>
+  <div><small>Presentado por</small><b>${esc(em.nombre)}</b>${li([['Elaborado por:', r.tecnico], ['Teléfono:', em.tel], ['Correo:', em.email], ['', em.web], ['NIT:', em.nit], ['Dirección:', em.dir]])}</div></div>
+  ${r.proyecto.trim() ? `<h1>${esc(r.proyecto)}</h1>` : ''}${[['Lugar', r.sitio], ['NOG', r.nog], ['Orden', r.orden]].filter(x => x[1].trim()).length ? `<p class="q-lug">${[['Lugar', r.sitio], ['NOG', r.nog], ['Orden', r.orden]].filter(x => x[1].trim()).map(x => `${x[0]}: ${esc(x[1])}`).join(' · ')}</p>` : ''}
+</section>
+${secs.map(s => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s.tipo === 'mapas' ? '' : t) + CUERPO[s.tipo](r, s, em, t))(`<h2>${titulo(r, s)}</h2>`)}</section>`).join('')}
+</article>`;
+  }
   function html(r, em) {
+    if (esPre(r)) return htmlPre(r, em);
     const secs = DATOS.SECCIONES.filter(s => !s.fija && r.sec.includes(s.id) && !vacia(r, s));
     const c = r.cliente, dl = l => `<dl>${l.filter(x => x[1]).map(x => `<div><dt>${x[0]}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl>`;
     const periodo = [fecha(r.inicio), fecha(r.fin)].filter(Boolean).join(' al ');
@@ -154,14 +192,23 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
   function cssPagina(r, em) {
     const q = s => '"' + String(s || '').replace(/[\\"<>\n\r]/g, ' ') + '"';
     const f = 'font:500 8pt Inter,Arial,sans-serif;color:#55606F;';
+    if (esPre(r)) return `@page{size:letter;margin:20mm 17mm 18mm;@top-left{content:${q(r.cliente.empresa || r.cliente.contacto)};${f}}@top-right{content:${q('Presupuesto ' + r.numero + (r.estado === 'Final' ? '' : ' · BORRADOR'))};${f}}@bottom-left{content:${q([em.nombre, em.tel, em.email].filter(Boolean).join(' · '))};${f}}@bottom-right{content:"Página " counter(page) " de " counter(pages);${f}}}@page :first{margin-top:15mm;@top-left{content:none}@top-right{content:none}}@page mapa{size:letter landscape}`;
     return `@page{size:letter;margin:20mm 17mm 18mm;@top-left{content:${q(em.nombre)};${f}}@top-right{content:${q(r.numero + (r.estado === 'Final' ? '' : ' · BORRADOR'))};${f}}@bottom-left{content:${q([r.cliente.empresa, r.clasif].filter(Boolean).join(' · '))};${f}}@bottom-right{content:"Página " counter(page) " de " counter(pages);${f}}}@page :first{margin:0;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}@page mapa{size:letter landscape}`;
   }
 
   /* Lista de pendientes antes de entregar. */
   function revisar(r) {
     const a = [], on = id => r.sec.includes(id);
-    if (!r.cliente.empresa.trim()) a.push(['general', 'Falta el nombre del cliente.']);
-    if (!r.tecnico.trim()) a.push(['general', 'Falta el técnico responsable.']);
+    if (esPre(r)) {
+      if (!r.cliente.empresa.trim() && !r.cliente.contacto.trim()) a.push(['general', 'Falta a quién va dirigido.']);
+      if (!r.cliente.tel.trim()) a.push(['general', 'Falta el teléfono del cliente.']);
+      if (!r.tecnico.trim()) a.push(['general', 'Falta quién elaboró el presupuesto.']);
+      if (on('pres')) { const f = filas(r, 'pres'), k = f.filter(x => !r.fotos.some(q => x._k && q.ref === 'pres.' + x._k)).length; if (!f.length) a.push(['pres', 'Agrega al menos un producto o servicio.']); if (k) a.push(['pres', `${k} renglón(es) sin foto.`]); if (sumas(r).mal) a.push(['pres', 'El descuento no es válido y no se está aplicando.']); }
+      if (on('oferta')) DATOS.OFERTA.slice(0, 3).forEach(([k, l]) => { if (!r[k].trim()) a.push(['oferta', `Falta: ${l.toLowerCase()}.`]); });
+    } else {
+      if (!r.cliente.empresa.trim()) a.push(['general', 'Falta el nombre del cliente.']);
+      if (!r.tecnico.trim()) a.push(['general', 'Falta el técnico responsable.']);
+    }
     if (r.inicio && r.fin && r.fin < r.inicio) a.push(['general', 'La fecha final es anterior a la de inicio.']);
     PROBADAS.filter(p => on(p[0])).forEach(([id, t]) => {
       const c = contar(r, id);
@@ -204,7 +251,8 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
     }
     if (on('fotos')) { const n = galeria(r).filter(g => !g.id).flatMap(g => g.l).filter(x => !x.f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
     const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s) && !(s.id === 'fotos' && r.fotos.length));
-    if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => s.corto || s.t).join(', ')}.`]);
+    if (esPre(r)) v.splice(0, v.length, ...v.filter(s => !['pres', 'oferta', 'fotos'].includes(s.id)));
+    if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => titulo(r, s, true)).join(', ')}.`]);
     return a;
   }
 
@@ -220,5 +268,5 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
     if (r.sec.includes('hallazgos') && h.length) o.push(`- Hallazgos: ${h.length}, de los cuales ${h.filter(x => x.sev === 'Crítico' || x.sev === 'Alto').length} son de prioridad crítica o alta.`);
     return o.join('\n');
   }
-  return { vacia, filas, galeria, paneles, etiqueta, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
+  return { esPre, titulo, palabras, sumas, cuadro, vacia, filas, galeria, paneles, etiqueta, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
 })();
