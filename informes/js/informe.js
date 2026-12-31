@@ -186,6 +186,10 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
       const v = {}, eq = filas(r, 'equipos'), suyo = new Set(eq.map(x => x.n.trim().toLowerCase())), ca = on('patch') ? filas(r, 'patch').filter(x => !x.ubi.trim() || !suyo.has(x.ubi.trim().toLowerCase())).map(x => { const [con, ...p] = x.con.split('/'); return { con, pto: p.join('/'), n: x.id.trim() || x.ubi.trim(), tipo: 'cable' }; }) : []; eq.concat(ca, eq.filter(x => x.n.trim() && x.ptoe.trim()).map(x => ({ con: x.n, pto: x.ptoe, n: 'entrada desde ' + (x.con.trim() || 'otro equipo') }))).forEach(x => { const c = x.con.trim(), p = x.pto.trim(); if (c && p) { const k = `${c}, puerto ${p}`; (v[k.toLowerCase()] = v[k.toLowerCase()] || [k, []])[1].push(x.n || x.tipo || '?'); } });
       const d = Object.values(v).filter(x => x[1].length > 1); if (d.length) a.push(['equipos', `Mismo puerto usado más de una vez: ${d.slice(0, 3).map(x => `${x[0]} (${x[1].join(', ')})`).join('; ')}.`]);
     }
+    { /* Misma IP en dos equipos distintos. */
+      const v = new Map(); [['equipos', 'n'], ['camaras', 'id'], ['patch', 'ubi']].forEach(([id, k]) => { if (on(id)) filas(r, id).forEach((x, i) => { const ip = x.ip.trim(), n = x[k].trim() || (id === 'patch' && x.id.trim()) || `fila ${i + 1}`; if (ip) v.set(ip, (v.get(ip) || new Map()).set(n.toLowerCase(), n)); }); });
+      const d = [...v].filter(x => x[1].size > 1); if (d.length) a.push([on('equipos') ? 'equipos' : on('patch') ? 'patch' : 'camaras', `IP repetida: ${d.slice(0, 3).map(([ip, n]) => `${ip} (${[...n.values()].join(', ')})`).join('; ')}.`]);
+    }
     if (on('fotos')) { const n = galeria(r).filter(g => !g.id).flatMap(g => g.l).filter(x => !x.f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
     const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s) && !(s.id === 'fotos' && r.fotos.length));
     if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => s.corto || s.t).join(', ')}.`]);
