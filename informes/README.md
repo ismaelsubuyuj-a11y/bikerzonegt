@@ -13,6 +13,10 @@ Sin iniciar sesión solo se ve la presentación. Con cuenta:
 
 Los datos de la empresa y los respaldos están en **Mi cuenta**.
 
+## Ordenamiento y patch panel
+- **Ordenamiento de rack**: una tarjeta por área (rack, patch panel, canaletas…) con fotos de antes y después. En el informe salen lado a lado dentro del mismo apartado.
+- **Etiquetado de patch panel**: se pueden crear 24 puertos a la vez o traerlos de Puntos de red. El dibujo del panel se arma solo, hasta 96 puertos.
+
 ## Mapas de red
 - El mapa se dibuja solo al llenar **Equipos instalados**, **Cámaras de seguridad**, inversores, paneles o baterías. «Agregar equipo» abre la librería de íconos con buscador.
 - «Conectado a» define la conexión. Si está vacío, la aplicación sugiere una según el tipo de equipo; hay que revisarla y confirmarla.
