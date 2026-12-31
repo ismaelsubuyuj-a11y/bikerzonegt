@@ -8,6 +8,11 @@ window.INFORME = (function () {
 
   /* ---- Fotos enlazadas: foto.ref = «sección.clave de la fila» ---- */
   const etiqueta = (id, f) => DATOS.FOTO[id].map(k => String(f[k] ?? '').trim()).filter(Boolean).join(', ') || `${def(id).fila[0].toUpperCase() + def(id).fila.slice(1)} sin nombre`;
+  /* «3 puntos, 1 identificado y 2 sin identificar» */
+  function reparto(x) {
+    const t = num(x.tot), i = num(x.ide) || 0; if (!(t > 0)) return '';
+    return `${t} ${t === 1 ? 'punto' : 'puntos'}, ${i} ${i === 1 ? 'identificado' : 'identificados'}${t > i ? ` y ${t - i} sin identificar` : ''}`;
+  }
   /* En las áreas, cada foto de antes va junto a su foto de después. null: espacio vacío. */
   function enPares(l) {
     const de = k => l.filter(f => f.fase === k), a = de('Antes'), d = de('Después'), o = l.filter(f => !a.includes(f) && !d.includes(f)), p = [];
@@ -96,6 +101,7 @@ window.INFORME = (function () {
         const G = galeria(r).find(g => g.id === s.id)?.l || [];
         return f.map(x => {
           const l = G.filter(q => q.f.ref === s.id + '.' + x._k), F = enPares(l.map(q => q.f)).map(q => q ? figura({ ...l.find(y => y.f === q), et: '' }) : '<span></span>').join('');
+          if (s.id === 'sinid') { const c = x.cab.trim(), q = reparto(x); return `<div class="area"><h3>${esc(x.area.trim() || (c ? 'Cable ' + c : 'Punto sin identificar'))}</h3><p><b>${esc(x.mot)}.</b>${c || q ? ' ' + esc([c && 'Cable ' + c, q].filter(Boolean).join(': ')) + '.' : ''}</p>${x.obs.trim() ? texto(x.obs) : ''}${F ? `<div class="fotos">${F}</div>` : ''}</div>`; }
           return `<div class="area"><h3>${esc(x.area.trim() || 'Área')} ${chip(x.estado || 'Pendiente')}</h3><p><b>${esc(x.trab)}.</b> ${esc(x.obs)}</p>${F ? `<div class="fotos">${F}</div>` : ''}</div>`;
         }).join('');
       }
@@ -177,8 +183,14 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
       if (u) a.push(['mapas', `«${t}»: ${u} equipo(s) sin conexión.`]);
     });
     if (on('rack')) { const f = filas(r, 'rack'), p = f.filter(x => x.estado !== 'Completado').length, k = f.filter(x => !r.fotos.some(q => q.ref === 'rack.' + x._k && q.fase === 'Después')).length; if (p) a.push(['rack', `Ordenamiento: ${p} área(s) sin completar.`]); if (k) a.push(['rack', `Ordenamiento: ${k} área(s) sin foto de después.`]); }
+    /* Los cables con explicación en «Puntos sin identificar» ya no se avisan. */
+    const casos = on('sinid') ? filas(r, 'sinid') : [], dicho = new Set(casos.filter(x => x.obs.trim()).map(x => x.cab.trim().toLowerCase()).filter(Boolean));
+    if (casos.length) {
+      const e = casos.filter(x => !x.obs.trim()).length, k = casos.filter(x => !r.fotos.some(q => x._k && q.ref === 'sinid.' + x._k)).length, m = casos.filter(x => num(x.ide) > num(x.tot) && num(x.tot) !== null).length;
+      if (e) a.push(['sinid', `Puntos sin identificar: ${e} caso(s) sin explicación.`]); if (k) a.push(['sinid', `Puntos sin identificar: ${k} caso(s) sin foto.`]); if (m) a.push(['sinid', `Puntos sin identificar: ${m} caso(s) con más puntos identificados que puntos en total.`]);
+    }
     if (on('patch')) {
-      const f = filas(r, 'patch'), si = f.filter(x => x.estado === 'Por identificar' || !x.ubi.trim()).length, p = f.filter(x => x.estado !== 'Etiquetado').length - f.filter(x => x.estado === 'Por identificar').length, rep = g => { const v = {}; f.forEach(x => { const k = g(x); if (k) (v[k.toUpperCase()] = v[k.toUpperCase()] || [k, 0])[1]++; }); return Object.values(v).filter(x => x[1] > 1).map(x => x[0]); };
+      const f = filas(r, 'patch'), si = f.filter(x => (x.estado === 'Por identificar' || !x.ubi.trim()) && !dicho.has(x.id.trim().toLowerCase())).length, p = f.filter(x => x.estado !== 'Etiquetado').length - f.filter(x => x.estado === 'Por identificar').length, rep = g => { const v = {}; f.forEach(x => { const k = g(x); if (k) (v[k.toUpperCase()] = v[k.toUpperCase()] || [k, 0])[1]++; }); return Object.values(v).filter(x => x[1] > 1).map(x => x[0]); };
       const e = rep(x => x.id.trim()), q = rep(x => x.pto.trim() && [x.panel.trim(), x.pto.trim()].filter(Boolean).join(' puerto '));
       if (si) a.push(['patch', `Cables: ${si} sin identificar a dónde van.`]); if (p) a.push(['patch', `Cables: ${p} identificados sin etiquetar.`]); if (e.length) a.push(['patch', `Cables: etiquetas repetidas (${e.slice(0, 5).join(', ')}).`]); if (q.length) a.push(['patch', `Patch panel: puertos repetidos (${q.slice(0, 5).join(', ')}).`]);
     }
@@ -201,6 +213,7 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
     const o = [`Se presenta el informe del trabajo${r.proyecto ? ' «' + r.proyecto + '»' : ''}${r.cliente.empresa ? ' realizado para ' + r.cliente.empresa : ''}${r.sitio ? ' en ' + r.sitio : ''}.`];
     PROBADAS.filter(p => r.sec.includes(p[0])).forEach(([id, t]) => { const c = contar(r, id); if (c.total) o.push(`- ${t}: ${c.total} en total; ${c.Pasa} pasan, ${c.Falla} fallan y ${c.Pendiente} están sin resultado.`); });
     [['rack', 'Áreas ordenadas', 'Completado', 'completadas'], ['patch', 'Cables documentados', 'Etiquetado', 'etiquetados']].forEach(([id, t, e, p]) => { const f = filas(r, id); if (r.sec.includes(id) && f.length) o.push(`- ${t}: ${f.length} en total; ${f.filter(x => x.estado === e).length} ${p}.`); });
+    if (r.sec.includes('sinid') && filas(r, 'sinid').length) { const f = filas(r, 'sinid'), q = f.reduce((a, x) => a + Math.max(0, (num(x.tot) || 0) - (num(x.ide) || 0)), 0); o.push(`- Puntos sin identificar: ${f.length} ${f.length === 1 ? 'caso documentado' : 'casos documentados'}${q ? `; ${q} ${q === 1 ? 'punto' : 'puntos'} por identificar` : ''}.`); }
     [['equipos', 'Equipos documentados'], ['vlans', 'Redes o VLAN documentadas'], ['wifi', 'Redes inalámbricas documentadas']].forEach(([id, t]) => { const n = filas(r, id).length; if (r.sec.includes(id) && n) o.push(`- ${t}: ${n}.`); });
     DATOS.SECCIONES.filter(s => s.total && r.sec.includes(s.id) && filas(r, s.id).length).forEach(s => o.push(`- ${rotulo(r, s)}: ${conTotal(s, total(r, s))}.`));
     const h = r.hallazgos.filter(x => x.t.trim() || x.d.trim());
