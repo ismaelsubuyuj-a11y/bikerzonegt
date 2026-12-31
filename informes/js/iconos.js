@@ -21,6 +21,8 @@ window.ICONOS = {
     antena: ['Antena exterior', 'Redes', 4, 'M20 4v8 M16 4.5v7 M12 5v16 M8 5.5v5 M4 6v4 M20 8h-16', 'antena sectorial omnidireccional exterior', 'ANT'],
     repetidor: ['Repetidor / mesh', 'Redes', 5, 'M6 18l0 -3 M10 18l0 -6 M14 18l0 -9 M18 18l0 -12', 'repetidor extensor mesh señal', 'REP'],
     wifi: ['Red Wi-Fi', 'Redes', 5, 'M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0', 'wifi inalambrica ssid', 'WF'],
+    patchpanel: ['Patch panel', 'Redes', 5, 'M2 7h20v10H2ZM5 10h2.500v3H5ZM10.750 10h2.500v3h-2.500ZM16.500 10H19v3h-2.500Z', 'patch panel parcheo organizador', 'PP'],
+    pbx: ['Servidor de telefonía', 'Redes', 5, 'M3 4h18v16H3ZM6 8h5v8H6ZM14.500 8h.01M17.500 8h.01M14.500 12h.01M17.500 12h.01M14.500 16h.01M17.500 16h.01', 'pbx telefonia central planta conmutador telefonico voip asterisk issabel grandstream', 'PBX'],
     switchpoe: ['Switch PoE', 'Redes', 4, 'M2 7h20v10H2ZM5.500 12h.01M9 12h.01M12.500 12h.01M18 9l-2 3h3l-2 3', 'switch poe conmutador', 'SW'],
     nucleo: ['Switch de núcleo', 'Redes', 3, 'M12 4l-8 4l8 4l8 -4l-8 -4 M4 12l8 4l8 -4 M4 16l8 4l8 -4', 'core nucleo distribucion switch capa 3', 'CORE'],
     convertidor: ['Convertidor de medios', 'Redes', 4, 'M21 17h-8l-3.5 -5h-6.5 M21 7h-8l-3.495 5 M18 10l3 -3l-3 -3 M18 20l3 -3l-3 -3', 'convertidor media converter fibra cobre transceptor', 'MC'],
