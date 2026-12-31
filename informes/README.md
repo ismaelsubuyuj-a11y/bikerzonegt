@@ -16,7 +16,9 @@ Los datos de la empresa y los respaldos están en **Mi cuenta**.
 ## Ordenamiento y patch panel
 - **Ordenamiento de rack**: una tarjeta por área (rack, patch panel, canaletas…) con fotos de antes y después. En el informe salen lado a lado dentro del mismo apartado.
 - **Etiquetado de cables**: una fila por cable con su etiqueta, de qué equipo y puerto sale y a dónde llega. Se pueden crear 24 a la vez desde un switch o traerlos de Puntos de red. El mapa muestra cada destino con su etiqueta; los cables que van al mismo lugar se agrupan.
-- **Patch panel**: opcional, por cable. El dibujo del panel se arma solo, hasta 96 puertos.
+- **Patch panel**: opcional, por cable. En el mapa va entre el switch y las oficinas.
+- **Armar la red**: en Equipos instalados, crea de una vez router del proveedor, switch principal (con el puerto de la WAN), NVR y servidor de telefonía.
+- **Telefonía**: los cables con uso «Telefonía» salen en otro color, con su propio patch panel si lo hay. El dibujo del panel se arma solo, hasta 96 puertos.
 
 ## Mapas de red
 - El mapa se dibuja solo al llenar **Equipos instalados**, **Cámaras de seguridad**, inversores, paneles o baterías. «Agregar equipo» abre la librería de íconos con buscador.
