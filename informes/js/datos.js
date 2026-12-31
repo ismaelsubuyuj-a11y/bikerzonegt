@@ -22,6 +22,9 @@ window.DATOS = (function () {
     { id: 'normas', g: 'Documento', t: 'Normas de referencia', tipo: 'normas', ayuda: 'Marca solo las que realmente se aplicaron en el trabajo.' },
     { id: 'actividades', g: 'Documento', t: 'Actividades realizadas', tipo: 'tabla', fila: 'actividad', cols: [T('fecha', 'Fecha', 14), T('act', 'Actividad', 50), T('area', 'Área', 20), S('estado', 'Estado', ['Pendiente', 'En proceso', 'Completada'], 16)] },
 
+    { id: 'rack', g: 'Redes', t: 'Ordenamiento de rack e infraestructura', corto: 'Ordenamiento de rack', tipo: 'tabla', areas: true, fila: 'área', ayuda: 'Agrega cada área que ordenaste, con sus fotos de antes y después.', rapidas: [['Rack principal', 'Ordenamiento de rack'], ['Patch panel', 'Etiquetado'], ['Switches', 'Peinado de cables'], ['Canaletas y bandejas', 'Canalización'], ['Cuarto de equipos', 'Limpieza y orden'], ['Puestos de trabajo', 'Peinado de cables']],
+      cols: [T('area', 'Área', 26), S('trab', 'Trabajo', ['Ordenamiento de rack', 'Peinado de cables', 'Etiquetado', 'Canalización', 'Cambio de patch cords', 'Retiro de cable en desuso', 'Limpieza y orden', 'Otro'], 24), S('estado', 'Estado', ['Pendiente', 'En proceso', 'Completado'], 16), T('obs', 'Qué se hizo', 34)] },
+    { id: 'patch', g: 'Redes', t: 'Etiquetado de patch panel', tipo: 'tabla', fila: 'puerto', gen: { pre: 'D-', n: 24, sel: 'estado', val: 'Etiquetado', pan: 'panel', panL: 'Patch panel', panP: 'PP1', pto: 'pto' }, ayuda: 'Anota qué etiqueta tiene cada puerto y a dónde llega. El dibujo del panel se arma solo.', cols: [T('panel', 'Patch panel', 14), T('pto', 'Puerto', 9), T('id', 'Etiqueta', 14), T('ubi', 'Destino', 24), T('con', 'Switch / puerto', 16), S('estado', 'Estado', ['Pendiente', 'Etiquetado'], 14), T('obs', 'Observación', 16)] },
     { id: 'puntos', g: 'Redes', t: 'Puntos de red', tipo: 'tabla', fila: 'punto', prueba: 'Puntos de red', gen: { pre: 'D-', n: 24, sel: 'cat', val: 'Cat 6', pan: 'panel', panL: 'Panel', panP: 'PP1' }, ayuda: 'El enlace permanente horizontal no debe pasar de 90 m; los que lo superen se señalan en la revisión.', cols: [T('id', 'Punto', 11), T('ubi', 'Ubicación', 25), T('panel', 'Panel / puerto', 16), S('cat', 'Categoría', ['Cat 5e', 'Cat 6', 'Cat 6A', 'Cat 7', 'Cat 8'], 12), N('long', 'Long. (m)', 10), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
     { id: 'camaras', g: 'Redes', t: 'Cámaras de seguridad', tipo: 'tabla', fila: 'cámara', prueba: 'Cámaras', gen: { pre: 'CAM-', n: 8, sel: 'tipo', val: 'Domo', pan: 'con', panL: 'Grabador', panP: 'NVR1' }, ayuda: 'Cada cámara aparece en el mapa, conectada a su grabador. No escribas contraseñas aquí.', cols: [T('id', 'Cámara', 11), T('ubi', 'Ubicación', 23), S('tipo', 'Tipo', ['Domo', 'Bala', 'PTZ', 'Torreta', 'Ojo de pez', 'Otra'], 11), T('mod', 'Marca y modelo', 16), T('ip', 'Dirección IP', 13), T('con', 'Grabador / canal', 13), S('res', 'Resultado', RES, 12), T('obs', 'Observación', 14)] },
     { id: 'fibra', g: 'Redes', t: 'Enlaces de fibra óptica', tipo: 'tabla', fila: 'enlace', prueba: 'Enlaces de fibra', ayuda: 'Al escribir pérdida y límite, el resultado se calcula solo.', cols: [T('id', 'Enlace', 11), T('ori', 'Origen', 17), T('des', 'Destino', 17), S('tipo', 'Fibra', ['OS2', 'OM3', 'OM4', 'OM5', 'G.652D', 'G.657A'], 11), N('long', 'Long. (m)', 11), N('perd', 'Pérdida (dB)', 11), N('lim', 'Límite (dB)', 10), S('res', 'Resultado', RES, 12)] },
@@ -51,11 +54,11 @@ window.DATOS = (function () {
   ];
 
   /* Columnas secundarias: ocultas hasta que se piden o tienen datos. */
-  const EXTRA = { actividades: ['area'], puntos: ['panel', 'obs'], camaras: ['ip', 'obs'], fibra: ['long'], equipos: ['serie', 'ubi', 'fw'], vlans: ['dhcp'], tableros: ['volt', 'cal'], medelec: ['ins'], inversores: ['serie', 'ent', 'sal'], strings: ['voc', 'isc'], baterias: ['mod'], pruebas: ['her'], materiales: ['marca'], inversion: ['ren'] };
+  const EXTRA = { actividades: ['area'], puntos: ['panel', 'obs'], patch: ['con', 'obs'], camaras: ['ip', 'obs'], fibra: ['long'], equipos: ['serie', 'ubi', 'fw'], vlans: ['dhcp'], tableros: ['volt', 'cal'], medelec: ['ins'], inversores: ['serie', 'ent', 'sal'], strings: ['voc', 'isc'], baterias: ['mod'], pruebas: ['her'], materiales: ['marca'], inversion: ['ren'] };
   SECCIONES.forEach(s => (EXTRA[s.id] || []).forEach(k => { s.cols.find(c => c.k === k).x = true; }));
 
   /* Tablas cuyas filas admiten foto, y las columnas que forman su descripción. */
-  const FOTO = { puntos: ['id', 'ubi'], camaras: ['id', 'ubi'], fibra: ['id', 'ori', 'des'], equipos: ['n', 'tipo', 'ubi'], tableros: ['tab', 'cir', 'desc'], medelec: ['pto', 'par'], inversores: ['id', 'mod'], strings: ['id', 'inv'], baterias: ['id', 'mod'], seguridad: ['asp'], actividades: ['act'], pruebas: ['pru'] };
+  const FOTO = { rack: ['area'], patch: ['panel', 'pto', 'id'], puntos: ['id', 'ubi'], camaras: ['id', 'ubi'], fibra: ['id', 'ori', 'des'], equipos: ['n', 'tipo', 'ubi'], tableros: ['tab', 'cir', 'desc'], medelec: ['pto', 'par'], inversores: ['id', 'mod'], strings: ['id', 'inv'], baterias: ['id', 'mod'], seguridad: ['asp'], actividades: ['act'], pruebas: ['pru'] };
 
   /* Paso del editor en que aparece cada sección. */
   const CIERRE = ['fotos', 'hallazgos', 'conclusiones', 'recomendaciones', 'garantia', 'resumen', 'firmas'];
@@ -74,9 +77,12 @@ window.DATOS = (function () {
   const comunes = ['resumen', 'alcance', 'fotos', 'conclusiones', 'recomendaciones', 'firmas'];
   const segura = ['Desenergización y bloqueo antes de intervenir', 'Verificación de ausencia de tensión', 'Uso de equipo de protección personal', 'Conexión de puesta a tierra', 'Apriete de terminales y conexiones', 'Rotulación de tableros y circuitos', 'Cubiertas y espacios de trabajo libres'].map(asp => ({ asp, estado: 'Pendiente', obs: '' }));
   const PLANTILLAS = {
-    cableado: { t: 'Cableado estructurado', icono: 'punto', d: 'Puntos de red, fibra, pruebas y materiales.', titulo: 'Informe de cableado estructurado',
-      sec: [...comunes, 'puntos', 'materiales'],
+    cableado: { t: 'Cableado estructurado', icono: 'punto', d: 'Puntos de red, patch panel, fibra y materiales.', titulo: 'Informe de cableado estructurado',
+      sec: [...comunes, 'rack', 'patch', 'puntos', 'materiales'],
       alcance: 'Documentar la instalación de cableado estructurado, la ubicación e identificación de cada punto de red y los resultados de las pruebas.\n\nEl alcance comprende:\n- Tendido y terminación de cableado.\n- Identificación de puntos, paneles y puertos.\n- Pruebas de los enlaces instalados.' },
+    orden: { t: 'Ordenamiento de cableado', icono: 'rack', d: 'Racks, etiquetado de patch panel y fotos de antes y después.', titulo: 'Informe de ordenamiento de cableado',
+      sec: [...comunes, 'rack', 'patch', 'materiales'],
+      alcance: 'Documentar el ordenamiento de la infraestructura de cableado y la identificación de sus conexiones.\n\nEl alcance comprende:\n- Ordenamiento de racks, gabinetes y canalizaciones.\n- Etiquetado de patch panel y puertos.\n- Registro fotográfico de antes y después.' },
     redes: { t: 'Redes y configuración', icono: 'switch', d: 'Equipos, mapa de red, VLAN, Wi-Fi y configuraciones.', titulo: 'Informe de infraestructura de red',
       sec: [...comunes, 'equipos', 'mapas', 'vlans'],
       alcance: 'Documentar la infraestructura de red: equipos activos, segmentación, direccionamiento IP y cobertura inalámbrica.\n\nEl alcance comprende:\n- Inventario de equipos de red.\n- Mapa de red y direccionamiento.\n- Pruebas de conectividad y servicio.' },

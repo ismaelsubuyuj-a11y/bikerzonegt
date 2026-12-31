@@ -8,19 +8,39 @@ window.INFORME = (function () {
 
   /* ---- Fotos enlazadas: foto.ref = «sección.clave de la fila» ---- */
   const etiqueta = (id, f) => DATOS.FOTO[id].map(k => String(f[k] ?? '').trim()).filter(Boolean).join(', ') || `${def(id).fila[0].toUpperCase() + def(id).fila.slice(1)} sin nombre`;
+  /* En las áreas, cada foto de antes va junto a su foto de después. null: espacio vacío. */
+  function enPares(l) {
+    const de = k => l.filter(f => f.fase === k), a = de('Antes'), d = de('Después'), o = l.filter(f => !a.includes(f) && !d.includes(f)), p = [];
+    if (!a.length || !d.length) return [...a, ...d, ...o];
+    for (let i = 0; i < Math.max(a.length, d.length); i++) p.push(a[i] || null, d[i] || null);
+    return p.concat(o);
+  }
   /* Todas las fotos en el orden en que se imprimen, agrupadas por sección. */
   function galeria(r) {
     const por = new Map(), g = [], ya = new Set(), O = DATOS.FASES;
     r.fotos.forEach(f => { if (f.ref) por.set(f.ref, [...(por.get(f.ref) || []), f]); });
     let n = 0;
-    DATOS.SECCIONES.filter(s => DATOS.FOTO[s.id]).forEach(s => {
+    /* Las áreas imprimen sus fotos en su propio apartado, así que se numeran primero. */
+    DATOS.SECCIONES.filter(s => DATOS.FOTO[s.id]).sort((a, b) => !!b.areas - !!a.areas).forEach(s => {
       const l = [];
-      (r[s.id] || []).forEach(x => { if (x._k) (por.get(s.id + '.' + x._k) || []).slice().sort((a, b) => O.indexOf(a.fase) - O.indexOf(b.fase)).forEach(f => { if (!ya.has(f)) { ya.add(f); l.push({ f, n: ++n, et: etiqueta(s.id, x) }); } }); });
+      (r[s.id] || []).forEach(x => { if (x._k) (q => s.areas ? enPares(q).filter(Boolean) : q.slice().sort((a, b) => O.indexOf(a.fase) - O.indexOf(b.fase)))(por.get(s.id + '.' + x._k) || []).forEach(f => { if (!ya.has(f)) { ya.add(f); l.push({ f, n: ++n, et: etiqueta(s.id, x) }); } }); });
       if (l.length) g.push({ id: s.id, t: s.t, l });
     });
     const l = r.fotos.filter(f => !ya.has(f)).map(f => ({ f, n: ++n, et: '' }));
     if (l.length) g.push({ id: '', t: g.length ? 'Otras fotografías' : '', l });
     return g;
+  }
+  const enArea = (r, g) => !!g.id && !!def(g.id).areas && r.sec.includes(g.id);
+  const registro = r => galeria(r).filter(g => !enArea(r, g));
+  const figura = ({ f, n, et }) => `<figure><img src="${esc(f.src)}" alt=""><figcaption><b>Foto ${n}${f.fase !== 'General' ? ' · ' + esc(f.fase) : ''}</b> ${esc([et, f.pie.trim()].filter(Boolean).join('. '))}</figcaption></figure>`;
+  /* Dibujo de cada patch panel con la etiqueta de sus puertos. */
+  function paneles(r) {
+    const P = new Map();
+    filas(r, 'patch').forEach(x => { const p = num(x.pto), n = x.panel.trim(); if (!Number.isInteger(p) || p < 1 || p > 96) return; const k = n.toLowerCase(); if (!P.has(k)) P.set(k, [n, new Map()]); P.get(k)[1].set(p, x); });
+    return [...P.values()].map(([n, m]) => {
+      const max = Math.max(...m.keys()), t = max <= 12 ? 12 : Math.ceil(max / 24) * 24, ok = [...m.values()].filter(x => x.estado === 'Etiquetado').length;
+      return `<div class="pp"><p><b>${esc(n || 'Patch panel')}</b><span>${ok} de ${m.size} ${m.size === 1 ? 'puerto etiquetado' : 'puertos etiquetados'}</span></p><div role="img" aria-label="Dibujo del panel ${esc(n)}">${Array.from({ length: t }, (_, i) => { const x = m.get(i + 1); return `<i class="${x ? x.estado === 'Etiquetado' ? 'ok' : 'pen' : ''}"><small>${i + 1}</small>${esc(x ? x.id.trim() : '') || '&nbsp;'}</i>`; }).join('')}</div></div>`;
+    }).join('');
   }
   const total = (r, s) => filas(r, s.id).reduce((a, f) => a + (s.cols.find(c => c.k === s.total[0]).calc(f) || 0), 0);
   const sinDato = (r, s) => filas(r, s.id).filter(f => s.cols.find(c => c.calc).calc(f) === null).length;
@@ -43,7 +63,7 @@ window.INFORME = (function () {
     });
     return h + (ul ? '</ul>' : '');
   };
-  const CLASE = { Pasa: 'ok', Completada: 'ok', Cumple: 'ok', Falla: 'mal', 'No cumple': 'mal', 'Crítico': 'mal', Alto: 'alto', Medio: 'med', 'En proceso': 'med', Pendiente: 'pen', Bajo: 'pen' };
+  const CLASE = { Pasa: 'ok', Completada: 'ok', Completado: 'ok', Etiquetado: 'ok', Cumple: 'ok', Falla: 'mal', 'No cumple': 'mal', 'Crítico': 'mal', Alto: 'alto', Medio: 'med', 'En proceso': 'med', Pendiente: 'pen', Bajo: 'pen' };
   const chip = v => `<span class="chip ${CLASE[v] || 'pen'}">${esc(v)}</span>`;
 
   function contar(r, id) {
@@ -62,6 +82,7 @@ window.INFORME = (function () {
     if (s.tipo === 'mapas') return !mapasUtiles(r).length;
     if (s.tipo === 'configs') return !r.configs.some(c => c.texto.trim());
     if (s.tipo === 'hallazgos') return !r.hallazgos.some(h => h.t.trim() || h.d.trim());
+    if (s.tipo === 'fotos') return !registro(r).length;
     return s.tipo === 'firmas' ? false : !r[s.id].length;
   }
 
@@ -71,6 +92,13 @@ window.INFORME = (function () {
     normas: r => '<ul>' + r.normas.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>',
     tabla(r, s) {
       const f = filas(r, s.id);
+      if (s.areas) {
+        const G = galeria(r).find(g => g.id === s.id)?.l || [];
+        return f.map(x => {
+          const l = G.filter(q => q.f.ref === s.id + '.' + x._k), F = enPares(l.map(q => q.f)).map(q => q ? figura({ ...l.find(y => y.f === q), et: '' }) : '<span></span>').join('');
+          return `<div class="area"><h3>${esc(x.area.trim() || 'Área')} ${chip(x.estado || 'Pendiente')}</h3><p><b>${esc(x.trab)}.</b> ${esc(x.obs)}</p>${F ? `<div class="fotos">${F}</div>` : ''}</div>`;
+        }).join('');
+      }
       /* Las columnas sin ningún dato no se imprimen. */
       const nf = new Map();
       if (DATOS.FOTO[s.id] && r.sec.includes('fotos')) galeria(r).find(g => g.id === s.id)?.l.forEach(({ f, n }) => nf.set(f.ref, [...(nf.get(f.ref) || []), n]));
@@ -83,11 +111,11 @@ window.INFORME = (function () {
         h = `<p class="cuenta"><b>${c.total}</b> en total · <b>${c.Pasa}</b> pasan · <b>${c.Falla}</b> fallan · <b>${c.Pendiente}</b> sin resultado</p>`;
       }
       return h + `<table><colgroup>${cols.map(c => `<col style="width:${(c.w / w * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${cols.map(c => `<th${c.num ? ' class="n"' : ''}>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>` +
-        f.map(x => '<tr>' + cols.map(c => `<td${c.num ? ' class="n"' : ''}>${c.k === 'res' || c.k === 'estado' ? chip(x[c.k] || 'Pendiente') : esc(val(x, c))}</td>`).join('') + '</tr>').join('') + '</tbody></table>' + (s.total ? `<p class="total"><span>${rotulo(r, s)}${s.id === 'inversion' && r.iva !== DATOS.IVA[0] ? ` (${esc(r.iva)})` : ''}</span><b>${conTotal(s, total(r, s))}</b></p>` : '');
+        f.map(x => '<tr>' + cols.map(c => `<td${c.num ? ' class="n"' : ''}>${c.k === 'res' || c.k === 'estado' ? chip(x[c.k] || 'Pendiente') : esc(val(x, c))}</td>`).join('') + '</tr>').join('') + '</tbody></table>' + (s.total ? `<p class="total"><span>${rotulo(r, s)}${s.id === 'inversion' && r.iva !== DATOS.IVA[0] ? ` (${esc(r.iva)})` : ''}</span><b>${conTotal(s, total(r, s))}</b></p>` : '') + (s.id === 'patch' ? paneles(r) : '');
     },
     configs: r => r.configs.filter(c => c.texto.trim()).map(c => `<div class="cfg"><h3>${esc(c.t || 'Configuración')}</h3>${c.nota ? `<p>${esc(c.nota)}</p>` : ''}<pre>${esc(r.ocultarClaves ? ocultar(c.texto) : c.texto)}</pre></div>`).join('') + (r.ocultarClaves && r.configs.some(c => tieneClaves(c.texto)) ? '<p class="pie-nota">Las credenciales se omiten en este documento por seguridad.</p>' : ''),
     hallazgos: r => r.hallazgos.filter(h => h.t.trim() || h.d.trim()).sort((a, b) => DATOS.SEV.indexOf(a.sev) - DATOS.SEV.indexOf(b.sev)).map(h => `<div class="hall"><h3>${chip(h.sev)} ${esc(h.t)}</h3>${texto(h.d)}${h.rec.trim() ? `<div class="rec"><b>Acción recomendada</b>${texto(h.rec)}</div>` : ''}</div>`).join(''),
-    fotos: r => galeria(r).map(g => `${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="fotos${r.fotos.length > 12 ? ' tres' : ''}">${g.l.map(({ f, n, et }) => `<figure><img src="${esc(f.src)}" alt=""><figcaption><b>Foto ${n}${f.fase !== 'General' ? ' · ' + esc(f.fase) : ''}</b> ${esc([et, f.pie.trim()].filter(Boolean).join('. '))}</figcaption></figure>`).join('')}</div>`).join(''),
+    fotos: r => registro(r).map(g => `${g.t ? `<h3>${esc(g.t)}</h3>` : ''}<div class="fotos${r.fotos.length > 12 ? ' tres' : ''}">${g.l.map(figura).join('')}</div>`).join(''),
     firmas: (r, s, em) => `<p>Las partes dejan constancia de la entrega de este informe${r.fechaEntrega ? ' el ' + fecha(r.fechaEntrega) : ''}.</p>${r.obsEntrega.trim() ? '<h3>Observaciones de la entrega</h3>' + texto(r.obsEntrega) : ''}<div class="firmas">` +
       [['tecnico', 'Entrega', em.nombre], ['cliente', 'Recibe conforme', r.cliente.empresa], ['visto', 'Visto bueno', r.cliente.empresa]].filter(([k]) => k !== 'visto' || r.firmas.visto.nombre.trim() || r.firmas.visto.img).map(([k, rol, emp]) => { const f = r.firmas[k]; return `<div><div class="trazo">${f.img ? `<img src="${esc(f.img)}" alt="Firma">` : ''}</div><b>${esc(f.nombre || (k === 'tecnico' ? r.tecnico : k === 'cliente' ? r.cliente.contacto : '') || ' ')}</b><span>${esc(f.cargo || (k === 'cliente' ? r.cliente.cargo : ''))}</span><span>${rol} · ${esc(emp)}</span>${f.img && f.linea ? `<span>${esc(f.linea)}</span>` : ''}</div>`; }).join('') + '</div>'
   };
@@ -148,12 +176,18 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
       if (g) a.push(['mapas', `«${t}»: ${g} conexión(es) sugeridas sin confirmar.`]);
       if (u) a.push(['mapas', `«${t}»: ${u} equipo(s) sin conexión.`]);
     });
+    if (on('rack')) { const f = filas(r, 'rack'), p = f.filter(x => x.estado !== 'Completado').length, k = f.filter(x => !r.fotos.some(q => q.ref === 'rack.' + x._k && q.fase === 'Después')).length; if (p) a.push(['rack', `Ordenamiento: ${p} área(s) sin completar.`]); if (k) a.push(['rack', `Ordenamiento: ${k} área(s) sin foto de después.`]); }
+    if (on('patch')) {
+      const f = filas(r, 'patch'), p = f.filter(x => x.estado !== 'Etiquetado').length, rep = g => { const v = {}; f.forEach(x => { const k = g(x); if (k) (v[k.toUpperCase()] = v[k.toUpperCase()] || [k, 0])[1]++; }); return Object.values(v).filter(x => x[1] > 1).map(x => x[0]); };
+      const e = rep(x => x.id.trim()), q = rep(x => x.pto.trim() && [x.panel.trim(), x.pto.trim()].filter(Boolean).join(' puerto '));
+      if (p) a.push(['patch', `Patch panel: ${p} puerto(s) sin etiquetar.`]); if (e.length) a.push(['patch', `Patch panel: etiquetas repetidas (${e.slice(0, 5).join(', ')}).`]); if (q.length) a.push(['patch', `Patch panel: puertos repetidos (${q.slice(0, 5).join(', ')}).`]);
+    }
     if (on('equipos')) {
       const v = {}; filas(r, 'equipos').forEach(x => { const c = x.con.trim(), p = x.pto.trim(); if (c && p) { const k = `${c}, puerto ${p}`; (v[k.toLowerCase()] = v[k.toLowerCase()] || [k, []])[1].push(x.n || x.tipo || '?'); } });
       const d = Object.values(v).filter(x => x[1].length > 1); if (d.length) a.push(['equipos', `Mismo puerto usado por varios equipos: ${d.slice(0, 3).map(x => `${x[0]} (${x[1].join(', ')})`).join('; ')}.`]);
     }
     if (on('fotos')) { const n = galeria(r).filter(g => !g.id).flatMap(g => g.l).filter(x => !x.f.pie.trim()).length; if (n) a.push(['fotos', `${n} foto(s) sin descripción.`]); }
-    const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s));
+    const v = DATOS.SECCIONES.filter(s => !s.fija && on(s.id) && vacia(r, s) && !(s.id === 'fotos' && r.fotos.length));
     if (v.length) a.push([v[0].id, `No saldrán por estar vacías: ${v.map(s => s.corto || s.t).join(', ')}.`]);
     return a;
   }
@@ -162,11 +196,12 @@ ${secs.map((s, i) => `<section class="sec s-${s.tipo}" id="i-${s.id}">${(t => (s
   function redactar(r) {
     const o = [`Se presenta el informe del trabajo${r.proyecto ? ' «' + r.proyecto + '»' : ''}${r.cliente.empresa ? ' realizado para ' + r.cliente.empresa : ''}${r.sitio ? ' en ' + r.sitio : ''}.`];
     PROBADAS.filter(p => r.sec.includes(p[0])).forEach(([id, t]) => { const c = contar(r, id); if (c.total) o.push(`- ${t}: ${c.total} en total; ${c.Pasa} pasan, ${c.Falla} fallan y ${c.Pendiente} están sin resultado.`); });
+    [['rack', 'Áreas ordenadas', 'Completado', 'completadas'], ['patch', 'Puertos de patch panel', 'Etiquetado', 'etiquetados']].forEach(([id, t, e, p]) => { const f = filas(r, id); if (r.sec.includes(id) && f.length) o.push(`- ${t}: ${f.length} en total; ${f.filter(x => x.estado === e).length} ${p}.`); });
     [['equipos', 'Equipos documentados'], ['vlans', 'Redes o VLAN documentadas'], ['wifi', 'Redes inalámbricas documentadas']].forEach(([id, t]) => { const n = filas(r, id).length; if (r.sec.includes(id) && n) o.push(`- ${t}: ${n}.`); });
     DATOS.SECCIONES.filter(s => s.total && r.sec.includes(s.id) && filas(r, s.id).length).forEach(s => o.push(`- ${rotulo(r, s)}: ${conTotal(s, total(r, s))}.`));
     const h = r.hallazgos.filter(x => x.t.trim() || x.d.trim());
     if (r.sec.includes('hallazgos') && h.length) o.push(`- Hallazgos: ${h.length}, de los cuales ${h.filter(x => x.sev === 'Crítico' || x.sev === 'Alto').length} son de prioridad crítica o alta.`);
     return o.join('\n');
   }
-  return { vacia, filas, galeria, etiqueta, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
+  return { vacia, filas, galeria, paneles, etiqueta, dinero, fmt, html, cssPagina, revisar, redactar, esc, num, ocultar, tieneClaves, fecha };
 })();
