@@ -7,7 +7,7 @@ Dirección al publicarse: `https://conectategt.online/informes/`
 Sin iniciar sesión solo se ve la presentación. Con cuenta:
 1. Elige el tipo de informe, o **Presupuesto**.
 2. **Datos:** cliente, trabajo, lugar y fechas. Dependencia, NOG y lo demás están en «Más opciones».
-3. **Trabajo:** abre cada apartado y llena lo que necesites. El botón de cámara de cada fila agrega sus fotos, que pasan solas al registro fotográfico; «Agregar otro apartado» muestra el resto.
+3. **Trabajo:** abre cada apartado y llena lo que necesites. El botón de cámara de cada fila agrega sus fotos (en teléfono y tableta pregunta si tomar la foto o elegirla de la galería), que pasan solas al registro fotográfico; «Agregar otro apartado» muestra el resto.
 4. **Cierre:** fotos, conclusiones y firmas. El resumen se escribe solo si se deja vacío.
 5. **Entregar:** revisa los avisos y descarga el PDF.
 
