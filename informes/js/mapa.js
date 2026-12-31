@@ -63,12 +63,12 @@ window.MAPA = (function () {
       const poner = (id, x, y) => {
         const n = N.get(id), h = hijos.get(id); n.y = y; fondo = Math.max(fondo, y);
         if (!h.length) { n.x = x; return PASO; }
-        /* Muchos equipos finales: dos filas alternadas para no estirar el mapa. */
-        const hojas = h.filter(i => !hijos.get(i).length), ramas = h.filter(i => hijos.get(i).length), doble = hojas.length > 5;
+        /* Muchos equipos finales: varias filas alternadas para no estirar el mapa. */
+        const hojas = h.filter(i => !hijos.get(i).length), ramas = h.filter(i => hijos.get(i).length), H = hojas.length, [filas, ancho] = H > 20 ? [4, 46] : H > 10 ? [3, 54] : H > 5 ? [2, 78] : [1, PASO];
         let w = 0; const xs = [];
         ramas.forEach(i => { w += poner(i, x + w, y + NIVEL); xs.push(N.get(i).x); });
-        hojas.forEach((i, k) => { const o = N.get(i); o.x = x + w; o.y = y + NIVEL + (doble && k % 2 ? 115 : 0); fondo = Math.max(fondo, o.y); xs.push(o.x); w += doble ? 78 : PASO; });
-        if (doble) w += PASO - 78;
+        hojas.forEach((i, k) => { const o = N.get(i); o.x = x + w; o.y = y + NIVEL + k % filas * 115; fondo = Math.max(fondo, o.y); xs.push(o.x); w += ancho; });
+        w += H ? PASO - ancho : 0;
         n.x = (Math.min(...xs) + Math.max(...xs)) / 2;
         return Math.max(w, PASO);
       };
@@ -92,7 +92,7 @@ window.MAPA = (function () {
     else if (Math.abs(A.x - B.x) > PASO * 1.5) { lx = (A.x + B.x) / 2; ly = Math.min(A.y, B.y) - 34; p = `M${A.x} ${A.y - 26}Q${lx} ${ly - 18} ${B.x} ${B.y - 26}`; ly += 4; }
     else { p = `M${A.x} ${A.y}L${B.x} ${B.y}`; lx = (A.x + B.x) / 2; ly = (A.y + B.y) / 2 - 7; }
     return [`<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}"${d ? ` stroke-dasharray="${d}"` : ''} stroke-linejoin="round"/>`,
-      e.et ? `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="10.5" fill="${c}" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${esc(corta(e.et, 18))}</text>` : ''];
+      e.et ? `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="10.5" fill="${c}" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${esc(corta(e.et, 22))}</text>` : ''];
   }
 
   function interior(m, sel) {
@@ -115,15 +115,28 @@ window.MAPA = (function () {
   /* ---- Mapa automático: se arma con las tablas del informe ---- */
   /* Columnas de cada tabla: nombre, IP, detalle y «conectado a». */
   const ORIGEN = {
-    equipos: { n: 'n', ip: 'ip', det: 'mod', con: 'con', pto: 'pto' }, camaras: { n: 'id', ip: 'ip', det: 'ubi', con: 'con', tipo: () => 'camara' },
+    equipos: { n: 'n', ip: 'ip', det: 'mod', con: 'con', pto: 'pto' }, patch: { n: 'id', con: 'con' }, camaras: { n: 'id', ip: 'ip', det: 'ubi', con: 'con', tipo: () => 'camara' },
     inversores: { n: 'id', det: 'mod', tipo: f => f.tipo === 'UPS' ? 'ups' : 'inversor' }, strings: { n: 'id', con: 'inv', tipo: () => 'paneles' }, baterias: { n: 'id', det: 'mod', tipo: () => 'bateria' }
   };
   const igual = s => String(s ?? '').trim().toLowerCase(), sinPuerto = s => String(s ?? '').split('/')[0].trim();
   const tipoDe = f => f._i || [f.tipo, f.n, f.mod].map(detectar).find(t => t !== 'otro') || 'otro';
+  /* «D-01, D-02, D-03» se abrevia «D-01 a D-03» si son seguidas. */
+  function rango(v) {
+    v = v.filter(Boolean); if (v.length < 3) return v.join(', ');
+    const p = v.map(x => x.match(/^(.*?)(\d+)$/)); return p.every((x, i) => x && x[1] === p[0][1] && +x[2] === +p[0][2] + i) ? `${v[0]} a ${v[v.length - 1]}` : v.join(', ');
+  }
+  const boca = p => /^\d+$/.test(p) ? 'Puerto ' + p : p;
+  /* Cables etiquetados: los que van al mismo lugar desde el mismo equipo forman un solo destino. */
+  function cables(r) {
+    if (!r.sec.includes('patch')) return [];
+    const g = new Map(), t = v => String(v ?? '').trim();
+    (r.patch || []).forEach(f => { const [con, ...p] = t(f.con).split('/').map(x => x.trim()); if (!con) return; const u = t(f.ubi), k = igual(con) + '|' + igual(u); if (!g.has(k)) g.set(k, { k: 'patch#' + k, con, ubi: u, l: [] }); g.get(k).l.push([t(f.id), p.join('/')]); });
+    return [...g.values()].map(c => ({ ...c, et: c.l.length > 1 ? c.l.length + ' cables' : [boca(c.l[0][1]), c.l[0][0]].filter(Boolean).join(' · '), ids: rango(c.l.map(x => x[0])) }));
+  }
   function elementos(r, clave) {
     const l = [];
     Object.entries(ORIGEN).forEach(([id, o]) => {
-      if (!r.sec.includes(id)) return;
+      if (!r.sec.includes(id) || id === 'patch') return;
       const t = f => String(f ?? '').trim();
       let F = (r[id] || []).filter(f => t(f[o.n]) || t(f[o.det]) || (id === 'equipos' && (f._i || t(f.tipo))));
       if (id === 'camaras') {
@@ -131,13 +144,20 @@ window.MAPA = (function () {
         const g = new Map(); F.forEach(f => { const k = igual(sinPuerto(f.con)); g.set(k, [...(g.get(k) || []), f]); });
         g.forEach((v, k) => { if (v.length > 8) { l.push({ k: 'camaras#' + k, tipo: 'camara', n: 'Cámaras', ip: '', det: '', cant: String(v.length), con: sinPuerto(v[0].con) }); F = F.filter(f => !v.includes(f)); } });
       }
-      F.forEach(f => l.push({ k: id + '.' + clave(f), tipo: o.tipo ? o.tipo(f) : tipoDe(f), n: t(f[o.n]) || t(f.tipo) || t(f[o.det]), ip: t(f[o.ip]), det: t(f[o.n]) ? t(f[o.det]) : '', cant: '', con: sinPuerto(f[o.con]), todo: t(f[o.con]), pto: t(f[o.pto]), cam: id === 'camaras' }));
+      F.forEach(f => l.push({ k: id + '.' + clave(f), tipo: o.tipo ? o.tipo(f) : tipoDe(f), n: t(f[o.n]) || t(f.tipo) || t(f[o.det]), ip: t(f[o.ip]), det: t(f[o.n]) ? t(f[o.det]) : '', cant: '', con: sinPuerto(f[o.con]), todo: t(f[o.con]), pto: t(f[o.pto]), etq: id === 'equipos' ? t(f.etq) : '', cam: id === 'camaras' }));
+    });
+    /* Oficinas y lugares a donde llegan los cables. Si el destino es un equipo de las tablas, no se repite. */
+    const eq = new Set(l.map(x => igual(x.n))), C = cables(r).filter(c => !eq.has(igual(c.ubi)) || !c.ubi), por = new Map();
+    C.forEach(c => por.set(igual(c.con), [...(por.get(igual(c.con)) || []), c]));
+    por.forEach((v, k) => {
+      if (v.length > 32) { const n = v.reduce((a, c) => a + c.l.length, 0); l.push({ k: 'patch#' + k, tipo: 'punto', n: v.length + ' destinos', ip: '', det: '', cant: '', con: v[0].con, et: n + ' cables' }); return; }
+      v.forEach(c => l.push({ k: c.k, tipo: 'punto', n: c.ubi || 'Por identificar', ip: '', det: c.l.length > 1 ? c.ids : '', cant: '', con: c.con, et: c.et }));
     });
     /* Destino que no está en las tablas (Internet, un equipo que ya existía): también se dibuja. */
     const ya = new Set(l.map(x => igual(x.n)));
     l.slice().forEach(x => {
-      const cam = x.k.startsWith('camaras'), eq = x.k.startsWith('equipos'), n = eq ? x.todo : x.con, k = igual(n);
-      if (!k || !(cam || eq) || ya.has(k) || ya.has(igual(x.con))) return;
+      const cam = x.k.startsWith('camaras'), eq = x.k.startsWith('equipos'), ca = x.k.startsWith('patch#'), n = eq ? x.todo : x.con, k = igual(n);
+      if (!k || !(cam || eq || ca) || ya.has(k) || ya.has(igual(x.con))) return;
       ya.add(k); l.push({ k: (cam ? 'grabador#' : 'externo#') + k, tipo: cam ? 'nvr' : detectar(n), n, ip: '', det: '', cant: '', con: '', externo: true });
     });
     return l;
@@ -158,11 +178,18 @@ window.MAPA = (function () {
     m.enlaces = m.enlaces.filter(e => !e.au && ids.has(e.a) && ids.has(e.b));
     const par = (a, b) => m.enlaces.find(e => (e.a === a.id && e.b === b.id) || (e.a === b.id && e.b === a.id));
     const une = (x, p, sug) => {
-      const pto = x.pto ? (/^\d+$/.test(x.pto) ? 'Puerto ' + x.pto : x.pto) : ''; const y = par(p, x.nodo); if (y) { if (!y.au) y.au = x.k; if (pto) y.et = pto; return; }
+      const pto = x.et ?? [x.pto && boca(x.pto), x.etq].filter(Boolean).join(' · '); const y = par(p, x.nodo); if (y) { if (!y.au) y.au = x.k; if (pto) y.et = pto; return; }
       const v = viejos.find(e => e.au === x.k && e.a === p.id && e.b === x.nodo.id);
       m.enlaces.push({ a: p.id, b: x.nodo.id, tipo: v?.tipo || (esEnergia(p.tipo) && esEnergia(x.nodo.tipo) ? 'Eléctrico' : 'Cobre'), et: pto || (v?.pt ? '' : v?.et || ''), ...(pto && { pt: true }), sug: sug && v?.sug !== false, au: x.k });
     };
     L.filter(x => x.con && !(x.k.includes('#') && x.nodo.sin)).forEach(x => { const h = c => m.nodos.find(n => n !== x.nodo && igual(nombreDe(n)) === igual(c)), p = (x.todo && h(x.todo)) || h(x.con); if (p) une(x, p, false); });
+    /* Cable etiquetado entre dos equipos de las tablas: pone su etiqueta en la conexión, o la crea. */
+    cables(r).filter(c => c.ubi).forEach(c => {
+      const h = q => m.nodos.find(n => !/^patch#/.test(n.k || '') && igual(nombreDe(n)) === igual(q)), p = h(c.con), q = h(c.ubi); if (!p || !q || p === q) return;
+      const y = par(p, q), id = c.l.length > 1 ? c.ids : c.l[0][0];
+      if (y) { if (!y.et) y.et = c.et; else if (id && !y.et.includes(id)) y.et += ' · ' + id; y.pt = true; return; }
+      const v = viejos.find(e => e.au === c.k); m.enlaces.push({ a: p.id, b: q.id, tipo: v?.tipo || 'Cobre', et: c.et, pt: true, sug: false, au: c.k });
+    });
     L.filter(x => !x.con && !x.nodo.sin).forEach(x => {
       const n = x.nodo, niv = TIPOS[n.tipo][1];
       if (m.enlaces.some(e => { return e.b === n.id ? TIPOS[ids.get(e.a).tipo][1] <= niv : e.a === n.id && TIPOS[ids.get(e.b).tipo][1] < niv; })) return;
@@ -180,5 +207,5 @@ window.MAPA = (function () {
     }
     return JSON.stringify([m.nodos, m.enlaces]) !== antes;
   }
-  return { esc, TIPOS, INFO, ENLACES, ORIGEN, buscar, detectar, tipoDe, esEnergia, icono, elementos, sincronizar, ordenar, interior, lienzo, svg, leyenda, FUENTE };
+  return { cables, esc, TIPOS, INFO, ENLACES, ORIGEN, buscar, detectar, tipoDe, esEnergia, icono, elementos, sincronizar, ordenar, interior, lienzo, svg, leyenda, FUENTE };
 })();
