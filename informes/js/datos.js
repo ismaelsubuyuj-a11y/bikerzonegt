@@ -47,6 +47,9 @@ window.DATOS = (function () {
     { id: 'hallazgos', g: 'Resultados', t: 'Hallazgos', tipo: 'hallazgos' },
     { id: 'materiales', g: 'Resultados', t: 'Materiales utilizados', tipo: 'tabla', fila: 'material', cols: [T('desc', 'Descripción', 50), T('marca', 'Marca', 20), N('cant', 'Cantidad', 15), T('uni', 'Unidad', 15)] },
     { id: 'inversion', g: 'Resultados', t: 'Inversión del proyecto', tipo: 'tabla', fila: 'renglón', total: ['tot', 'Inversión total', 'Q'], ayuda: 'Montos en quetzales. La coma separa miles y el punto, decimales.', cols: [T('ren', 'Renglón', 12), T('desc', 'Descripción', 42), N('cant', 'Cantidad', 12), N('pre', 'Precio unitario (Q)', 17), C('tot', 'Total (Q)', 17, f => por(q(f.cant), q(f.pre)))] },
+    /* Solo en presupuestos. */
+    { id: 'pres', g: 'Presupuesto', t: 'Detalle del presupuesto', tipo: 'tabla', solo: true, mini: true, fila: 'renglón', total: ['tot', 'Total', 'Q'], ayuda: 'Un renglón por producto o servicio, con su foto. Precios en quetzales: la coma separa miles y el punto, decimales.', cols: [T('desc', 'Producto o servicio', 28), { ...T('det', 'Descripción', 34), ta: true }, N('cant', 'Cantidad', 10), S('uni', 'Unidad', ['Unidad', 'Servicio', 'Punto', 'Metro', 'Rollo', 'Caja', 'Juego', 'Hora', 'Global'], 12), N('pre', 'Precio unitario (Q)', 14), C('tot', 'Total (Q)', 14, f => { const v = por(q(f.cant), q(f.pre)); return v === null ? null : Math.round(v * 100 + 1e-6) / 100; })] },
+    { id: 'oferta', g: 'Presupuesto', t: 'Condiciones', tipo: 'oferta', solo: true, ayuda: 'Lo que quede vacío no sale en el presupuesto.' },
     { id: 'fotos', g: 'Resultados', t: 'Registro fotográfico', tipo: 'fotos' },
 
     { id: 'conclusiones', g: 'Cierre', t: 'Conclusiones', tipo: 'texto' },
@@ -60,10 +63,10 @@ window.DATOS = (function () {
   SECCIONES.forEach(s => (EXTRA[s.id] || []).forEach(k => { s.cols.find(c => c.k === k).x = true; }));
 
   /* Tablas cuyas filas admiten foto, y las columnas que forman su descripción. */
-  const FOTO = { rack: ['area'], sinid: ['area', 'cab'], patch: ['id', 'ubi'], puntos: ['id', 'ubi'], camaras: ['id', 'ubi'], fibra: ['id', 'ori', 'des'], equipos: ['n', 'tipo', 'ubi'], tableros: ['tab', 'cir', 'desc'], medelec: ['pto', 'par'], inversores: ['id', 'mod'], strings: ['id', 'inv'], baterias: ['id', 'mod'], seguridad: ['asp'], actividades: ['act'], pruebas: ['pru'] };
+  const FOTO = { pres: ['desc'], rack: ['area'], sinid: ['area', 'cab'], patch: ['id', 'ubi'], puntos: ['id', 'ubi'], camaras: ['id', 'ubi'], fibra: ['id', 'ori', 'des'], equipos: ['n', 'tipo', 'ubi'], tableros: ['tab', 'cir', 'desc'], medelec: ['pto', 'par'], inversores: ['id', 'mod'], strings: ['id', 'inv'], baterias: ['id', 'mod'], seguridad: ['asp'], actividades: ['act'], pruebas: ['pru'] };
 
   /* Paso del editor en que aparece cada sección. */
-  const CIERRE = ['fotos', 'hallazgos', 'conclusiones', 'recomendaciones', 'garantia', 'resumen', 'firmas'];
+  const CIERRE = ['oferta', 'fotos', 'hallazgos', 'conclusiones', 'recomendaciones', 'garantia', 'resumen', 'firmas'];
   const pasoDe = id => id === 'general' ? 1 : CIERRE.includes(id) ? 3 : 2;
 
   const NORMAS = [
@@ -103,11 +106,13 @@ window.DATOS = (function () {
     inversion: { t: 'Proyecto de inversión', icono: 'monto', d: 'Alcance, montos por renglón y total en quetzales.', titulo: 'Informe de proyecto de inversión',
       sec: [...comunes, 'inversion'],
       alcance: 'Presentar el alcance del proyecto y la inversión que requiere, detallada por renglón.' },
+    presupuesto: { t: 'Presupuesto', icono: 'cotiza', d: 'Cotización con fotos, precios, condiciones y firma de aceptación.', titulo: 'Presupuesto',
+      sec: ['alcance', 'pres', 'oferta', 'fotos', 'firmas'], alcance: '' },
     completo: { oculta: true, t: 'Proyecto completo de red', d: 'Cableado, equipos, configuración y pruebas en un solo documento.', titulo: 'Informe de entrega de proyecto',
-      sec: SECCIONES.filter(s => !s.fija && s.g !== 'Electricidad' && s.id !== 'inversion').map(s => s.id),
+      sec: SECCIONES.filter(s => !s.fija && !s.solo && s.g !== 'Electricidad' && s.id !== 'inversion').map(s => s.id),
       alcance: 'Documentar la entrega del proyecto de infraestructura de red: cableado, equipos activos, configuración y pruebas de funcionamiento.' }
   };
 
   const EMPRESA = { nombre: 'Conéctate Soporte y Tecnologías', nit: '', tel: '+502 5646-6948', email: 'soporte@conectategt.online', web: 'conectategt.online', dir: '' };
-  return { CIERRE, FOTO, pasoDe, CLASIF: ['Uso interno', 'Público', 'Confidencial'], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
+  return { CIERRE, FOTO, pasoDe, CLASIF: ['Uso interno', 'Público', 'Confidencial'], IMPUESTO: ['IVA incluido', 'Sumar IVA (12 %)', 'Sin indicar'], OFERTA: [['validez', 'Validez de la oferta', 'Ej. 15 días'], ['plazo', 'Tiempo de entrega', 'Ej. 5 días hábiles después del anticipo'], ['pago', 'Forma de pago', 'Ej. 50 % de anticipo y 50 % contra entrega'], ['respaldo', 'Garantía', 'Ej. 12 meses en equipos'], ['condiciones', 'Otras condiciones', 'Ej. No incluye obra civil']], IVA: ['Sin indicar', 'IVA incluido', 'IVA no incluido'], SECCIONES, NORMAS, PLANTILLAS, EMPRESA, SEV: ['Crítico', 'Alto', 'Medio', 'Bajo'], FASES: ['Antes', 'Durante', 'Después', 'General'] };
 })();

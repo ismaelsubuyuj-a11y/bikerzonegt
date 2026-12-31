@@ -1,7 +1,7 @@
 /* Presentación pública. Los ejemplos se generan con el mismo código que los informes reales. */
 window.PORTADA = (function () {
   const { esc } = MAPA, WA = 'https://wa.me/50256466948';
-  const icono = t => MAPA.TIPOS[t] ? MAPA.icono(t, 28) : `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H2"/></svg>`;
+  const icono = t => MAPA.TIPOS[t] ? MAPA.icono(t, 28) : t === 'cotiza' ? '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6ZM15 3v4h4M9.500 11h6M9.500 14h6M12.500 17.500h3"/></svg>' : `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H2"/></svg>`;
   /* Muestra del entregable: portada y página del mapa, hechas con el generador real. */
   function hojas(normalizar) {
     const n = (id, tipo, n, ip = '', cant = '') => ({ id, tipo, n, ip, det: '', cant, x: 0, y: 0 }), e = (a, b, tipo = 'Cobre', et = '') => ({ a, b, tipo, et });

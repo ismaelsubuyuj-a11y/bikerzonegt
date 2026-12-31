@@ -173,7 +173,11 @@ window.NUBE = (function () {
   const huella = async (t, p) => p ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t + ':' + p)))].map(x => x.toString(16).padStart(2, '0')).join('') : null;
   const enDias = n => new Date(Date.now() + n * 864e5).toISOString();
   /* Identifica lo que se lee en el informe. Colocar la firma o cambiar el estado no lo altera. */
-  const contenido = ({ mod, estado, firmas, fechaEntrega, ...d }) => huella('informe', JSON.stringify(d));
+  /* Los campos de presupuesto solo cuentan en presupuestos: así no cambia la huella de los informes ya firmados. */
+  const contenido = ({ mod, estado, firmas, fechaEntrega, ...d }) => {
+    if (d.tipo !== 'presupuesto') { ['pres', 'impuesto', 'descuento', ...DATOS.OFERTA.map(x => x[0])].forEach(k => delete d[k]); const { nit, ...c } = d.cliente; d.cliente = c; }
+    return huella('informe', JSON.stringify(d));
+  };
   /* Solo se publica una copia ya subida a la cuenta y sin cambios pendientes. */
   async function copiaPublica(A, id) {
     const r = await A.leer(id), m = (await A.metas()).find(x => x.id === id); if (!r || !m || m.sucio || m.borrado || m.base === null) return null;

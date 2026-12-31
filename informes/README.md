@@ -5,7 +5,7 @@ Dirección al publicarse: `https://conectategt.online/informes/`
 
 ## Uso
 Sin iniciar sesión solo se ve la presentación. Con cuenta:
-1. Elige el tipo de informe.
+1. Elige el tipo de informe, o **Presupuesto**.
 2. **Datos:** cliente, trabajo, lugar y fechas. Dependencia, NOG y lo demás están en «Más opciones».
 3. **Trabajo:** abre cada apartado y llena lo que necesites. El botón de cámara de cada fila agrega sus fotos, que pasan solas al registro fotográfico; «Agregar otro apartado» muestra el resto.
 4. **Cierre:** fotos, conclusiones y firmas. El resumen se escribe solo si se deja vacío.
@@ -14,6 +14,7 @@ Sin iniciar sesión solo se ve la presentación. Con cuenta:
 Los datos de la empresa y los respaldos están en **Mi cuenta**.
 
 ## Ordenamiento y patch panel
+- **Presupuesto**: cotización con numeración propia (PRE-AÑO-001), datos del cliente, foto por renglón, descuento, IVA, condiciones y firma de aceptación, también desde el enlace compartido.
 - **Ordenamiento de rack**: una tarjeta por área (rack, patch panel, canaletas…) con fotos de antes y después. En el informe salen lado a lado dentro del mismo apartado.
 - **Etiquetado de cables**: una fila por cable con su etiqueta, de qué equipo y puerto sale y a dónde llega. Se pueden crear 24 a la vez desde un switch o traerlos de Puntos de red. El mapa muestra cada destino con su etiqueta; los cables que van al mismo lugar se agrupan.
 - **Patch panel**: opcional, por cable. En el mapa va entre el switch y las oficinas.
