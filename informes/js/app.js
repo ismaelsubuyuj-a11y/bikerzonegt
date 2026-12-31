@@ -782,6 +782,28 @@
     if (d.k) poner(d.k, t.value); else if (d.o) { poner(d.o, t.value); if (sec === 'mapas') dibujar(); } else if (d.t) celda(d.t, t.value);
   });
   document.addEventListener('focusin', e => { if (e.target.dataset?.t || e.target.dataset?.o) previo = e.target.value; });
+  /* Teléfono y tableta: cada botón de foto pregunta si abrir la cámara o la galería. En computadora se abre el selector de archivos. */
+  const GAL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/><circle cx="15.500" cy="9" r="1.400"/></svg>';
+  let directo = false;
+  document.addEventListener('click', e => {
+    const i = e.target;
+    if (directo || i.type !== 'file' || i.accept !== 'image/*' || !matchMedia('(pointer:coarse)').matches) return;
+    e.preventDefault();
+    const d = document.createElement('dialog'), varias = i.multiple || 'varias' in i.dataset; d.id = 'origen'; d.setAttribute('aria-labelledby', 'or-t');
+    d.innerHTML = `<h2 id="or-t">${i.id === 'plano' ? 'Agregar plano' : 'Agregar foto'}</h2><button class="btn pri" data-or="camara">${CAM}Tomar foto</button><button class="btn" data-or="galeria">${GAL}Elegir de la galería</button><button class="btn plano" data-or="">Cancelar</button>`;
+    document.body.append(d); d.onclose = () => d.remove();
+    d.onclick = x => {
+      const b = x.target.closest('[data-or]'); if (!b && x.target !== d) return;
+      const o = b ? b.dataset.or : ''; d.close(); if (!o) return;
+      /* La cámara entrega una foto a la vez; la galería permite varias. */
+      if (varias) i.dataset.varias = ''; i.multiple = varias && o === 'galeria';
+      if (o === 'camara') i.setAttribute('capture', i.id === 'fotoPerfil' ? 'user' : 'environment'); else i.removeAttribute('capture');
+      /* Si la pantalla se redibujó mientras la cámara estaba abierta, la foto no se pierde. */
+      i.onchange = () => { if (i.isConnected) return; document.body.append(i); i.dispatchEvent(new Event('change', { bubbles: true })); i.remove(); };
+      directo = true; try { i.click(); } finally { directo = false; }
+    };
+    d.showModal();
+  });
   document.addEventListener('change', async e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'gServ') { const p = t.value === 'Telefonía' ? 'T-' : t.value === 'Cámaras' ? 'C-' : t.value === 'Wi-Fi' ? 'W-' : 'D-'; $('#gPre').value = p; $('#gDe').value = R.patch.filter(f => f.id.startsWith(p)).length + 1; $('#gPan').placeholder = p === 'T-' ? 'PP-TEL' : 'PP1'; const x = p === 'T-' && R.equipos.find(f => MAPA.tipoDe(f) === 'pbx'); if (x) $('#gCon').value = x.n.trim(); return; }
