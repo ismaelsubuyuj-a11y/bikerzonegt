@@ -137,9 +137,11 @@ window.MAPA = (function () {
     return !r.sec.includes('patch') ? [] : (r.patch || []).map(f => { const [con, ...p] = t(f.con).split('/').map(x => x.trim()); return { id: t(f.id), con, pto: p.join('/'), pan: t(f.panel), pp: t(f.pto), ubi: t(f.ubi), pd: t(f.ptod), serv: t(f.serv) || 'Datos', ip: t(f.ip) }; }).filter(x => x.con || x.pan);
   }
   function cables(r) {
+    /* Un cable que alimenta varios puntos lo dice en su destino. */
+    const rep = new Map((r.sec.includes('sinid') ? r.sinid || [] : []).filter(x => String(x.cab || '').trim() && INFORME.num(x.tot) > 1).map(x => [igual(x.cab), `${INFORME.num(x.ide) || 0} de ${INFORME.num(x.tot)} puntos`]));
     const g = new Map();
     lista(r).forEach(x => { const de = x.pan || x.con, k = [igual(de), igual(x.ubi), ...(x.serv === 'Datos' ? [] : [igual(x.serv)])].join('|'); if (!g.has(k)) g.set(k, { k: 'patch#' + k, con: de, ubi: x.ubi, serv: x.serv, l: [] }); g.get(k).l.push(x); });
-    return [...g.values()].map(c => { const [x] = c.l, uno = c.l.length === 1; const ips = [...new Set(c.l.map(y => y.ip).filter(Boolean))]; return { ...c, ip: ips.length > 1 ? ips.length + ' IP' : ips[0] || '', et: uno ? tramo(x.pan ? x.pp : x.pto, x.pd, x.id) : c.l.length + ' cables', ids: rango(c.l.map(y => y.id)), det: !uno ? rango(c.l.map(y => y.id)) : x.pan && x.con ? x.con + (x.pto ? ', ' + boca(x.pto).toLowerCase() : '') : '' }; });
+    return [...g.values()].map(c => { const [x] = c.l, uno = c.l.length === 1; const ips = [...new Set(c.l.map(y => y.ip).filter(Boolean))]; return { ...c, ip: ips.length > 1 ? ips.length + ' IP' : ips[0] || '', et: uno ? tramo(x.pan ? x.pp : x.pto, x.pd, x.id) : c.l.length + ' cables', ids: rango(c.l.map(y => y.id)), det: uno && x.id && rep.has(igual(x.id)) ? rep.get(igual(x.id)) + ' ident.' : !uno ? rango(c.l.map(y => y.id)) : x.pan && x.con ? x.con + (x.pto ? ', ' + boca(x.pto).toLowerCase() : '') : '' }; });
   }
   /* Tramo de cada equipo hacia cada patch panel. */
   function subidas(r) {

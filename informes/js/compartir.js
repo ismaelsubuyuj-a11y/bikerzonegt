@@ -6,10 +6,10 @@ window.COMPARTIR = (function () {
   const tapar = v => typeof v === 'string' ? (v.startsWith('nube:') ? v : v.replace(SUELTA, '$1$2••••••')) : Array.isArray(v) ? v.map(tapar) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tapar(x)])) : v;
   /* Lo que sale del equipo hacia el enlace: sin contraseñas, sin firmas dibujadas y sin los apartados quitados. */
   function depurar(d) {
-    const x = structuredClone(d), en = id => x.sec.includes(id); if (!en('fotos')) x.fotos = x.fotos.filter(f => en('rack') && f.ref.startsWith('rack.'));
+    const x = structuredClone(d), en = id => x.sec.includes(id); if (!en('fotos')) x.fotos = x.fotos.filter(f => DATOS.SECCIONES.some(s => s.areas && en(s.id) && f.ref.startsWith(s.id + '.')));
     const conFoto = new Set(x.fotos.map(f => f.ref).filter(Boolean));
     DATOS.SECCIONES.forEach(s => {
-      if (s.fija || en(s.id)) return;
+      if (s.fija || s.id === 'fotos' || en(s.id)) return;
       if (s.tipo === 'texto') x[s.id] = '';
       else if (s.tipo === 'tabla') x[s.id] = (x[s.id] || []).filter(f => f._k && conFoto.has(s.id + '.' + f._k)).map(f => Object.fromEntries(['_k', ...(DATOS.FOTO[s.id] || [])].map(k => [k, f[k]])));
       else if (Array.isArray(x[s.id])) x[s.id] = [];
